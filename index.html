@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f8a6a">
 <title>Ma maison — Trouvez votre logement</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ma maison">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{color-scheme:light;--bg:#fff;--surface:#f2f4f4;--ink:#1d2a2e;--muted:#5d6e75;--line:#dfe6e5;--brand:#0f8a6a;--brand-soft:#e2f4ee;--red:#b3173a;--accent:#f28a1a}
@@ -91,6 +97,7 @@ const backend=window.MaMaisonBackend;
 let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
 const MAX_PHOTOS=5,MAX_PHOTO_BYTES=10*1024*1024,MAX_VIDEO_BYTES=100*1024*1024;
 let previewUrls=[],editingListing=null,existingMedia=[],removedMedia=[],listingMap=null,listingMarker=null,resultsMap=null;
+let installPrompt=null;
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{showMessage("Enregistrement impossible","Le stockage de cet appareil est indisponible ou plein.")}}
 function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTML(title)}</h2><p>${escapeHTML(text)}</p><button class="btn" data-action="close-message">Fermer</button>`;$("message-dialog").showModal()}
 function safeMediaUrl(entry){try{const url=new URL(entry.url);return url.protocol==="https:"?url.href:""}catch{return""}}
@@ -120,12 +127,13 @@ function render(){
   html=`<h2>Mes favoris</h2>${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Touchez le ♡ sur une annonce pour la retrouver ici.</div>`}`;
  }else{
   const session=backend.session();
+  const installed=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
   const accountStatus=!backend.isConfigured()
    ?`<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces visibles sont des exemples.</p>`
    :session
     ?`<p class="muted">Connecté avec ${escapeHTML(session.user?.email||"votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>`
     :`<p class="muted">Connectez-vous pour publier une annonce ou demander une visite.</p><button class="btn" data-action="auth">Se connecter ou créer un compte</button>`;
-  html=`<h2>Bonjour${profile.name?`, ${escapeHTML(profile.name)}`:""} !</h2>${accountStatus}
+  html=`<h2>Bonjour${profile.name?`, ${escapeHTML(profile.name)}`:""} !</h2><button class="account-row" data-action="install"><span>${installed?"Ma maison est installée":"Installer Ma maison sur ce téléphone"}</span>${installed?"✓":"›"}</button>${accountStatus}
   <a class="btn" href="https://wa.me/${SUPPORT_WA}" target="_blank" rel="noopener">Contacter l’assistance sur WhatsApp</a>
   <h2>Mon compte</h2><button class="account-row" data-action="profile"><span>Modifier mon profil</span>›</button><button class="account-row" data-action="theme"><span>Changer le thème clair/sombre</span>›</button><button class="account-row" data-action="erase"><span>Effacer mes données locales</span>›</button>`;
  }
@@ -239,6 +247,16 @@ document.addEventListener("click",async event=>{
   case"close-auth":$("auth-dialog").close();pendingPublish=false;break;
   case"close-detail":$("detail-dialog").close();break;
   case"close-message":$("message-dialog").close();break;
+  case"install":
+   if(window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true){showMessage("Application installée","Ma maison est déjà installée sur cet appareil.");break}
+   if(installPrompt){
+    installPrompt.prompt();
+    {const choice=await installPrompt.userChoice;installPrompt=null;if(choice.outcome==="accepted")showMessage("Installation lancée","Ma maison est en cours d’ajout à ton téléphone.");}
+    break;
+   }
+   if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream)showMessage("Installer sur iPhone ou iPad","Ouvre cette page dans Safari, touche le bouton Partager, puis « Sur l’écran d’accueil ».");
+   else showMessage("Installer Ma maison","Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+   break;
   case"auth":
    if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase à partir des instructions du README avant de créer un compte.");break}
    $("auth-dialog").showModal();break;
@@ -370,6 +388,11 @@ async function refreshSharedListings(){
  render();
 }
 render();
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;if(tab==="account")render()});
+window.addEventListener("appinstalled",()=>{installPrompt=null;if(tab==="account")render()});
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+ navigator.serviceWorker.register("./service-worker.js",{scope:"./"}).catch(error=>console.error("Enregistrement hors connexion impossible :",error));
+}
 if(backend.isConfigured()){
  backend.verifyEmailLink().then(refreshSharedListings).catch(error=>{remoteError=error.message;render()});
 }

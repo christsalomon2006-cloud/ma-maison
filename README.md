@@ -6,6 +6,10 @@ Application de recherche et de publication d’annonces de logements en Côte d�
 
 Ouvrez `index.html` dans un navigateur. Aucun outil de compilation n’est nécessaire.
 
+## Installer sur un téléphone
+
+Le site est une application Web progressive (PWA). Sur Android, ouvre le site avec Chrome, puis choisis **Installer l’application** dans le menu ou dans **Compte → Installer Ma maison**. Sur iPhone/iPad, ouvre-le dans Safari, touche **Partager**, puis **Sur l’écran d’accueil**. L’interface de base est mise en cache pour être rouverte hors ligne; les annonces partagées, les médias et la carte nécessitent une connexion Internet.
+
 ## Configuration Supabase
 
 1. Créez un projet Supabase et exécutez `supabase/schema.sql` dans le SQL Editor. Si les tables existent déjà, relancez le script complet : il ajoute les colonnes pour les médias et les coordonnées, crée le bucket public `listing-media` (vidéos limitées à 100 Mo) et pose ses règles d’accès.
