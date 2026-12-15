@@ -25,6 +25,7 @@ h2{font-size:21px;line-height:1.2;margin:20px 0 12px}.filters{display:grid;grid-
 dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;border-radius:20px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#102023a8}.dialog-body{padding:18px;display:grid;gap:12px}.dialog-body label{display:grid;gap:4px;color:var(--muted);font-size:14px}.dialog-body input,.dialog-body select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}.close{justify-self:end}.success{padding:14px;border-radius:12px;background:var(--brand-soft)}.account-row{display:flex;align-items:center;gap:12px;width:100%;padding:15px 2px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}.account-row span{flex:1}.account-row em{font-size:12px;font-style:normal;background:var(--accent);color:white;border-radius:99px;padding:1px 8px}
 .media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.media-preview img,.media-preview video{width:100%;height:90px;object-fit:cover;border-radius:10px;background:var(--surface)}.media-item{position:relative}.media-item small{display:block;color:var(--muted);font-size:12px}.media-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.media-gallery img,.media-gallery video{width:100%;max-height:300px;object-fit:cover;border-radius:12px;background:var(--surface)}.art img,.art video{width:100%;height:100%;object-fit:cover}
 .map{width:100%;height:320px;border:1px solid var(--line);border-radius:16px;z-index:0}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.section-title h2{margin-bottom:12px}
+.profile-head{display:flex;align-items:center;gap:14px;margin:12px 0}.avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--brand-soft);background:var(--surface)}.avatar-placeholder{display:grid;place-items:center;font-size:28px;font-weight:800;color:white;background:var(--brand)}.profile-preview{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;background:var(--surface)}
 @media(min-width:600px){.filters{grid-template-columns:repeat(4,1fr)}.filters .wide{grid-column:auto}.art{height:150px}}
 </style>
 </head>
@@ -91,7 +92,7 @@ const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const money=value=>new Intl.NumberFormat("fr-FR").format(value)+" FCFA";
 function load(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value===null?fallback:value}catch{return fallback}}
-let own=load("ma-maison-own",[]),favorites=load("ma-maison-favorites",[]),profile=load("ma-maison-profile",{name:"",phone:""});
+let own=load("ma-maison-own",[]),favorites=load("ma-maison-favorites",[]),profile=load("ma-maison-profile",{name:"",phone:"",avatar_url:""});
 if(!Array.isArray(own))own=[];if(!Array.isArray(favorites))favorites=[];favorites=favorites.map(String);
 const backend=window.MaMaisonBackend;
 let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
@@ -102,6 +103,7 @@ function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}cat
 function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTML(title)}</h2><p>${escapeHTML(text)}</p><button class="btn" data-action="close-message">Fermer</button>`;$("message-dialog").showModal()}
 function safeMediaUrl(entry){try{const url=new URL(entry.url);return url.protocol==="https:"?url.href:""}catch{return""}}
 function hasCoordinates(item){return Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude))&&Number(item.latitude)>=4.2&&Number(item.latitude)<=10.8&&Number(item.longitude)>=-8.7&&Number(item.longitude)<=-2.4}
+function safeProfileUrl(url){try{const parsed=new URL(url||"");return parsed.protocol==="https:"?parsed.href:""}catch{return""}}
 function card(item){const isFav=favorites.includes(String(item.id)),cover=(item.media||[]).find(entry=>entry.type==="image"&&safeMediaUrl(entry));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}">${cover?`<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`:`<span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span>`}<button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${item.demo?'<span>Exemple — annonce fictive</span>':""}${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
 function filtered(){const q=query.trim().toLocaleLowerCase("fr");return listings.filter(item=>(!q||`${item.title} ${item.type} ${item.city} ${item.district}`.toLocaleLowerCase("fr").includes(q))&&(!typeFilter||item.type===typeFilter)&&(!cityFilter||item.city===cityFilter)&&(!maxPrice||item.price<=Number(maxPrice))).sort((a,b)=>sort==="price"?a.price-b.price:sort==="price-desc"?b.price-a.price:b.area-a.area)}
 function render(){
@@ -133,7 +135,9 @@ function render(){
    :session
     ?`<p class="muted">Connecté avec ${escapeHTML(session.user?.email||"votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>`
     :`<p class="muted">Connectez-vous pour publier une annonce ou demander une visite.</p><button class="btn" data-action="auth">Se connecter ou créer un compte</button>`;
-  html=`<h2>Bonjour${profile.name?`, ${escapeHTML(profile.name)}`:""} !</h2><button class="account-row" data-action="install"><span>${installed?"Ma maison est installée":"Installer Ma maison sur ce téléphone"}</span>${installed?"✓":"›"}</button>${accountStatus}
+  const avatar=safeProfileUrl(profile.avatar_url);
+  const avatarHTML=avatar?`<img class="avatar" src="${escapeHTML(avatar)}" alt="Photo de profil">`:`<div class="avatar avatar-placeholder">${escapeHTML((profile.name||session?.user?.email||"M").slice(0,1).toUpperCase())}</div>`;
+  html=`<div class="profile-head">${avatarHTML}<h2 style="margin:0">Bonjour${profile.name?`, ${escapeHTML(profile.name)}`:""} !</h2></div><button class="account-row" data-action="install"><span>${installed?"Ma maison est installée":"Installer Ma maison sur ce téléphone"}</span>${installed?"✓":"›"}</button>${accountStatus}
   <a class="btn" href="https://wa.me/${SUPPORT_WA}" target="_blank" rel="noopener">Contacter l’assistance sur WhatsApp</a>
   <h2>Mon compte</h2><button class="account-row" data-action="profile"><span>Modifier mon profil</span>›</button><button class="account-row" data-action="theme"><span>Changer le thème clair/sombre</span>›</button><button class="account-row" data-action="erase"><span>Effacer mes données locales</span>›</button>`;
  }
@@ -263,7 +267,25 @@ document.addEventListener("click",async event=>{
   case"sign-out":
    try{await backend.signOut();render()}catch(error){showMessage("Déconnexion impossible",error.message)}
    break;
-  case"profile":$("message-content").innerHTML=`<h2>Mon profil</h2><form id="profile-form" class="dialog-body"><label>Prénom<input name="name" maxlength="40" value="${escapeHTML(profile.name)}"></label><label>Téléphone<input name="phone" type="tel" value="${escapeHTML(profile.phone)}"></label><button class="btn">Enregistrer</button><button class="ghost" type="button" data-action="close-message">Annuler</button></form>`;$("message-dialog").showModal();$("profile-form").addEventListener("submit",e=>{e.preventDefault();const data=new FormData(e.currentTarget);profile={name:data.get("name").trim(),phone:data.get("phone").trim()};save("ma-maison-profile",profile);$("message-dialog").close();render()});break;
+  case"profile":
+   {const avatar=safeProfileUrl(profile.avatar_url);
+   $("message-content").innerHTML=`<h2>Mon profil</h2><form id="profile-form" class="dialog-body">${avatar?`<img id="profile-photo-preview" class="profile-preview" src="${escapeHTML(avatar)}" alt="Photo de profil">`:`<div id="profile-photo-preview" class="profile-preview avatar-placeholder">${escapeHTML((profile.name||"M").slice(0,1).toUpperCase())}</div>`}<label>Photo de profil (2 Mo maximum)<input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG ou WebP</small></label><label>Prénom<input name="name" maxlength="40" value="${escapeHTML(profile.name)}"></label><label>Téléphone<input name="phone" type="tel" maxlength="30" value="${escapeHTML(profile.phone)}"></label><button class="btn" type="submit">Enregistrer</button><button class="ghost" type="button" data-action="close-message">Annuler</button></form>`;$("message-dialog").showModal();
+   $("profile-photo").addEventListener("change",event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){showMessage("Photo non acceptée","Choisis une image JPG, PNG ou WebP de 2 Mo maximum.");event.target.value="";return}
+    const preview=$("profile-photo-preview"),url=URL.createObjectURL(file);
+    if(preview.tagName==="IMG"){preview.src=url}else{preview.replaceWith(Object.assign(document.createElement("img"),{id:"profile-photo-preview",className:"profile-preview",src:url,alt:"Aperçu de la photo de profil"}))}
+   });
+   $("profile-form").addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,data=new FormData(form);const submitButton=form.querySelector('button[type="submit"]');submitButton.disabled=true;
+    const next={name:String(data.get("name")).trim(),phone:String(data.get("phone")).trim(),avatar_url:profile.avatar_url||""};
+    try{
+     if(backend.isConfigured()&&backend.session()){const file=data.get("photo");if(file instanceof File&&file.size>0){const uploaded=await backend.uploadProfilePhoto(backend.session().user.id,file);next.avatar_url=uploaded.url+"?v="+Date.now()}await backend.saveProfile(next)}
+     profile=next;save("ma-maison-profile",profile);$("message-dialog").close();render();
+    }catch(error){showMessage("Profil non enregistré",error.message)}
+    finally{submitButton.disabled=false}
+   });}
+   break;
   case"my-listings":
    try{
     const items=backend.isConfigured()&&backend.session()?await backend.getMyListings():own;
@@ -277,7 +299,7 @@ document.addEventListener("click",async event=>{
     $("message-content").innerHTML=`<h2>Demandes reçues</h2>${visits.length?visits.map(visit=>`<div class="success"><b>${escapeHTML(visit.listing.title)}</b><br>${escapeHTML(visit.name)} — ${escapeHTML(visit.email)}<br>Visite souhaitée le ${escapeHTML(visit.visit_date)}</div>`).join(""):"<p>Aucune demande pour vos annonces.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
    }catch(error){showMessage("Demandes indisponibles",error.message)}
    break;
-  case"erase":if(window.confirm("Effacer vos annonces, favoris, profil et demandes de visite de cet appareil ?")){["ma-maison-own","ma-maison-favorites","ma-maison-profile","ma-maison-visits"].forEach(key=>localStorage.removeItem(key));own=[];favorites=[];profile={name:"",phone:""};listings=[...SAMPLE];render()}break;
+  case"erase":if(window.confirm("Effacer vos annonces, favoris, profil et demandes de visite de cet appareil ?")){["ma-maison-own","ma-maison-favorites","ma-maison-profile","ma-maison-visits"].forEach(key=>localStorage.removeItem(key));own=[];favorites=[];profile={name:"",phone:"",avatar_url:""};listings=[...SAMPLE];render()}break;
   case"theme":{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("ma-maison-theme",dark?"dark":"light");break}
   case"share":{const item=listings.find(entry=>String(entry.id)===String(target.dataset.id));if(item&&navigator.share)navigator.share({title:item.title,text:`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`}).catch(()=>{});else if(item)showMessage("Partager l’annonce",`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`);break}
  }
@@ -335,6 +357,7 @@ $("auth-form").addEventListener("submit",async event=>{
   }else await backend.signIn(String(form.get("email")).trim(),String(form.get("password")));
   $("auth-dialog").close();render();
   if(pendingPublish){pendingPublish=false;$("publish-dialog").showModal();initLocationPicker()}
+  await refreshRemoteProfile();
   await refreshSharedListings();
  }catch(error){showMessage("Connexion impossible",error.message)}
 });
@@ -387,6 +410,16 @@ async function refreshSharedListings(){
  }catch(error){remoteError=error.message}
  render();
 }
+async function refreshRemoteProfile(){
+ if(!backend.isConfigured()||!backend.session())return;
+ try{
+  const rows=await backend.getProfile();
+  if(rows?.[0]){
+   profile={name:rows[0].name||profile.name||"",phone:rows[0].phone||profile.phone||"",avatar_url:rows[0].avatar_url||profile.avatar_url||""};
+   save("ma-maison-profile",profile);render();
+  }
+ }catch(error){console.error("Profil distant indisponible :",error)}
+}
 render();
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;if(tab==="account")render()});
 window.addEventListener("appinstalled",()=>{installPrompt=null;if(tab==="account")render()});
@@ -394,7 +427,7 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
  navigator.serviceWorker.register("./service-worker.js",{scope:"./"}).catch(error=>console.error("Enregistrement hors connexion impossible :",error));
 }
 if(backend.isConfigured()){
- backend.verifyEmailLink().then(refreshSharedListings).catch(error=>{remoteError=error.message;render()});
+ backend.verifyEmailLink().then(async()=>{await refreshRemoteProfile();await refreshSharedListings()}).catch(error=>{remoteError=error.message;render()});
 }
 </script>
 </body>

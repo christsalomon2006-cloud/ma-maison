@@ -165,3 +165,75 @@ create policy "Owners can delete their own listing media"
     bucket_id = 'listing-media'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  name text not null default '' check (char_length(name) <= 40),
+  phone text not null default '' check (char_length(phone) <= 30),
+  avatar_url text,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "Profiles are publicly readable" on public.profiles;
+create policy "Profiles are publicly readable"
+  on public.profiles for select
+  using (true);
+
+drop policy if exists "Users can insert their profile" on public.profiles;
+create policy "Users can insert their profile"
+  on public.profiles for insert to authenticated
+  with check (id = (select auth.uid()));
+
+drop policy if exists "Users can update their profile" on public.profiles;
+create policy "Users can update their profile"
+  on public.profiles for update to authenticated
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'profile-photos',
+  'profile-photos',
+  true,
+  2097152,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Profile photos are publicly readable" on storage.objects;
+create policy "Profile photos are publicly readable"
+  on storage.objects for select
+  using (bucket_id = 'profile-photos');
+
+drop policy if exists "Users can upload their own profile photo" on storage.objects;
+create policy "Users can upload their own profile photo"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Users can replace their own profile photo" on storage.objects;
+create policy "Users can replace their own profile photo"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Users can delete their own profile photo" on storage.objects;
+create policy "Users can delete their own profile photo"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );

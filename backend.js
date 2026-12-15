@@ -141,6 +141,31 @@
     },
     getListings: () => send("/rest/v1/listings?select=*&is_available=eq.true&order=created_at.desc"),
     getMyListings: () => send(`/rest/v1/listings?select=*&owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`),
+    getProfile: () => send(`/rest/v1/profiles?select=name,phone,avatar_url&id=eq.${encodeURIComponent(session.user.id)}&limit=1`),
+    saveProfile: profile => send("/rest/v1/profiles",
+      { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: { ...profile, id: session.user.id, updated_at: new Date().toISOString() } }),
+    async uploadProfilePhoto(ownerId, file) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choisis une image JPG, PNG ou WebP.");
+      if (file.size > 2 * 1024 * 1024) throw new Error("La photo ne doit pas dépasser 2 Mo.");
+      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const path = `${ownerId}/avatar.${extension}`;
+      const response = await fetch(`${baseUrl}/storage/v1/object/profile-photos/${encodeURI(path)}?upsert=true`, {
+        method: "PUT",
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${session?.access_token || anonKey}`,
+          "Content-Type": file.type,
+          "cache-control": "3600"
+        },
+        body: file
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageFor(response, data));
+      return {
+        path,
+        url: `${baseUrl}/storage/v1/object/public/profile-photos/${encodeURI(path)}`
+      };
+    },
     createListing: listing => send("/rest/v1/listings", {
       method: "POST", headers: { Prefer: "return=representation" }, body: listing
     }),
