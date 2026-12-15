@@ -8,11 +8,11 @@ Ouvrez `index.html` dans un navigateur. Aucun outil de compilation n’est néce
 
 ## Configuration Supabase
 
-1. Créez un projet Supabase et exécutez `supabase/schema.sql` dans le SQL Editor.
+1. Créez un projet Supabase et exécutez `supabase/schema.sql` dans le SQL Editor. Si les tables existent déjà, relancez le script complet : il ajoute la colonne médias, crée le bucket public `listing-media` (vidéos limitées à 100 Mo) et pose ses règles d’accès.
 2. Dans `config.js`, remplacez `YOUR_PROJECT_REF` par l’identifiant du projet et `YOUR_SUPABASE_PUBLISHABLE_KEY` par sa clé publique (publishable/anon). N’utilisez jamais la clé `service_role` dans le navigateur.
 3. Dans Supabase → Authentication → URL Configuration, définissez le site et l’URL de redirection sur `https://christsalomon2006-cloud.github.io/ma-maison/`.
 4. Publiez le changement de `config.js`. Les visiteurs pourront consulter les annonces; la connexion sera nécessaire pour publier et demander une visite.
 
-Les politiques RLS du schéma rendent la lecture des annonces publique et limitent la publication, la modification et la suppression au propriétaire connecté. Les demandes de visite ne sont visibles que par leur demandeur et le propriétaire de l’annonce. Les annonces fictives intégrées sont signalées comme exemples et n’acceptent aucun contact.
+Les politiques RLS du schéma rendent la lecture des annonces et de leurs médias publique et limitent la publication, la modification et la suppression au propriétaire connecté. Les demandes de visite ne sont visibles que par leur demandeur et le propriétaire de l’annonce. Chaque annonce accepte jusqu’à 5 photos JPG/PNG/WebP (10 Mo chacune) et 1 vidéo MP4/WebM/MOV (100 Mo). Les annonces fictives intégrées sont signalées comme exemples et n’acceptent aucun contact.
 
 Les favoris restent sur l’appareil. Les annonces créées avant la connexion à Supabase ne sont pas transférées automatiquement; elles doivent être republiées.

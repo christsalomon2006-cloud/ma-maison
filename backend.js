@@ -144,6 +144,32 @@
     createListing: listing => send("/rest/v1/listings", {
       method: "POST", headers: { Prefer: "return=representation" }, body: listing
     }),
+    async uploadListingMedia(ownerId, listingId, file) {
+      const path = `${ownerId}/${listingId}/${crypto.randomUUID()}`;
+      const response = await fetch(`${baseUrl}/storage/v1/object/listing-media/${path}`, {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${session?.access_token || anonKey}`,
+          "Content-Type": file.type,
+          "x-upsert": "false"
+        },
+        body: file
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageFor(response, data));
+      return {
+        path,
+        type: file.type.startsWith("video/") ? "video" : "image",
+        url: `${baseUrl}/storage/v1/object/public/listing-media/${path}`
+      };
+    },
+    async deleteListingMedia(paths) {
+      if (!paths.length) return;
+      return send("/storage/v1/object/listing-media", {
+        method: "DELETE", body: { prefixes: paths }
+      });
+    },
     deleteListing: id => send(`/rest/v1/listings?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(session.user.id)}`, { method: "DELETE" }),
     createVisit: visit => send("/rest/v1/visits", {
       method: "POST", headers: { Prefer: "return=minimal" }, body: visit

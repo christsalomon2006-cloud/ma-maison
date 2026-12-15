@@ -13,9 +13,38 @@ create table if not exists public.listings (
   rooms integer not null check (rooms between 0 and 30),
   phone text not null check (phone ~ '^[0-9]{10,15}$'),
   tags text[] not null default array['Annonce récente']::text[],
+  media jsonb not null default '[]'::jsonb check (jsonb_typeof(media) = 'array'),
   created_at timestamptz not null default now()
 );
 
+alter table public.listings
+  add column if not exists media jsonb not null default '[]'::jsonb;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.listings'::regclass
+      and conname = 'listings_media_array_check'
+  ) then
+    alter table public.listings
+      add constraint listings_media_array_check
+      check (jsonb_typeof(media) = 'array');
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.listings'::regclass
+      and conname = 'listings_media_count_check'
+  ) then
+    alter table public.listings
+      add constraint listings_media_count_check
+      check (
+        jsonb_array_length(media) <= 6
+        and jsonb_array_length(jsonb_path_query_array(media, '$[*] ? (@.type == "image")')) <= 5
+        and jsonb_array_length(jsonb_path_query_array(media, '$[*] ? (@.type == "video")')) <= 1
+      );
+  end if;
+end
+$$;
 create index if not exists listings_created_at_idx on public.listings (created_at desc);
 create index if not exists listings_city_type_idx on public.listings (city, type);
 alter table public.listings enable row level security;
@@ -75,4 +104,38 @@ create policy "Signed-in users can request visits"
       select 1 from public.listings
       where listings.id = visits.listing_id
     )
+  );
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'listing-media',
+  'listing-media',
+  true,
+  104857600,
+  array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime']
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Anyone can view listing media" on storage.objects;
+create policy "Anyone can view listing media"
+  on storage.objects for select
+  using (bucket_id = 'listing-media');
+
+drop policy if exists "Users can upload their own listing media" on storage.objects;
+create policy "Users can upload their own listing media"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'listing-media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Owners can delete their own listing media" on storage.objects;
+create policy "Owners can delete their own listing media"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'listing-media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
