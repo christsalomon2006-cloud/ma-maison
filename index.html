@@ -28,7 +28,7 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
   <button class="publish" data-action="publish">＋<span>Publier</span></button><button data-tab="favorites">♡<span>Favoris</span></button><button data-tab="account">◉<span>Compte</span></button>
 </nav>
 <dialog id="publish-dialog"><form id="publish-form" class="dialog-body">
-  <h2>Publier une annonce</h2>
+  <h2 id="publish-heading">Publier une annonce</h2>
   <label>Titre<input required name="title" minlength="4" maxlength="60" placeholder="Ex. Appartement 3 pièces climatisé"><small class="muted">4 à 60 caractères</small></label>
   <label>Type<select name="type"></select></label>
   <label>Ville<input required name="city" maxlength="40" placeholder="Abidjan"></label>
@@ -41,8 +41,9 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
   <div id="photo-preview" class="media-preview" aria-live="polite"></div>
   <label>Vidéo (1 maximum)<input id="listing-video" type="file" accept="video/mp4,video/webm,video/quicktime"><small class="muted">MP4, WebM ou MOV · 100 Mo maximum</small></label>
   <div id="video-preview" class="media-preview" aria-live="polite"></div>
+  <section id="existing-media-section" hidden><h3>Médias déjà publiés</h3><div id="existing-media" class="media-preview"></div></section>
   <p id="publish-status" class="muted" role="status"></p>
-  <button id="publish-submit" class="btn" type="submit">Enregistrer l’annonce</button><button class="ghost" type="button" data-action="close-publish">Annuler</button>
+  <button id="publish-submit" class="btn" type="submit">Enregistrer l’annonce</button><button id="publish-cancel" class="ghost" type="button" data-action="close-publish">Annuler</button>
 </form></dialog>
 <dialog id="auth-dialog"><form id="auth-form" class="dialog-body">
   <button class="ghost close" type="button" data-action="close-auth">Fermer</button>
@@ -85,7 +86,7 @@ if(!Array.isArray(own))own=[];if(!Array.isArray(favorites))favorites=[];favorite
 const backend=window.MaMaisonBackend;
 let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
 const MAX_PHOTOS=5,MAX_PHOTO_BYTES=10*1024*1024,MAX_VIDEO_BYTES=100*1024*1024;
-let previewUrls=[];
+let previewUrls=[],editingListing=null,existingMedia=[],removedMedia=[];
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{showMessage("Enregistrement impossible","Le stockage de cet appareil est indisponible ou plein.")}}
 function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTML(title)}</h2><p>${escapeHTML(text)}</p><button class="btn" data-action="close-message">Fermer</button>`;$("message-dialog").showModal()}
 function safeMediaUrl(entry){try{const url=new URL(entry.url);return url.protocol==="https:"?url.href:""}catch{return""}}
@@ -144,6 +145,16 @@ document.addEventListener("click",async event=>{
  if(target.dataset.filterType!==undefined){typeFilter=target.dataset.filterType;cityFilter="";maxPrice="";navigate("list");return}
  if(target.dataset.favorite){const id=String(target.dataset.favorite);favorites=favorites.includes(id)?favorites.filter(value=>value!==id):[...favorites,id];save("ma-maison-favorites",favorites);render();return}
  if(target.dataset.open){openListing(target.dataset.open);return}
+ if(target.dataset.removeMedia!==undefined){
+  const index=Number(target.dataset.removeMedia),removed=existingMedia[index];
+  if(removed){existingMedia.splice(index,1);removedMedia.push(removed);renderExistingMedia()}
+  return;
+ }
+ if(target.dataset.editListing){
+  const item=listings.find(entry=>String(entry.id)===String(target.dataset.editListing));
+  if(item)openListingEditor(item);else showMessage("Annonce introuvable","Actualise la liste des annonces et réessaie.");
+  return;
+ }
  if(target.dataset.delete){
   const id=String(target.dataset.delete);
   try{
@@ -157,8 +168,9 @@ document.addEventListener("click",async event=>{
   case"publish":
    if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase avant de publier des annonces partagées. Consultez le fichier README du projet.");break}
    if(!backend.session()){pendingPublish=true;$("auth-dialog").showModal();break}
+   resetPublishEditor();
    $("publish-dialog").showModal();break;
-  case"close-publish":$("publish-dialog").close();break;
+  case"close-publish":$("publish-dialog").close();resetPublishEditor();break;
   case"close-auth":$("auth-dialog").close();pendingPublish=false;break;
   case"close-detail":$("detail-dialog").close();break;
   case"close-message":$("message-dialog").close();break;
@@ -172,7 +184,8 @@ document.addEventListener("click",async event=>{
   case"my-listings":
    try{
     const items=backend.isConfigured()&&backend.session()?await backend.getMyListings():own;
-    $("message-content").innerHTML=`<h2>Mes annonces</h2>${items.length?items.map(item=>`<p>${escapeHTML(item.title)} — ${money(item.price)} <button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></p>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
+    listings=[...items,...listings.filter(listing=>!items.some(item=>String(item.id)===String(listing.id)))];
+    $("message-content").innerHTML=`<h2>Mes annonces</h2>${items.length?items.map(item=>`<div class="account-row"><span>${escapeHTML(item.title)} — ${money(item.price)}</span><button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button><button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></div>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
    }catch(error){showMessage("Annonces indisponibles",error.message)}
    break;
   case"received-visits":
@@ -197,6 +210,33 @@ function previewFiles(inputId,previewId){
   return `<div class="media-item">${element}<small>${escapeHTML(file.name)}</small></div>`;
  }).join("");
 }
+function renderExistingMedia(){
+ const section=$("existing-media-section"),container=$("existing-media");
+ section.hidden=!editingListing;
+ container.innerHTML=editingListing?existingMedia.map((entry,index)=>{
+  const url=safeMediaUrl(entry);if(!url)return"";
+  const preview=entry.type==="video"?`<video src="${escapeHTML(url)}" muted></video>`:`<img src="${escapeHTML(url)}" alt="">`;
+  return `<div class="media-item">${preview}<button class="ghost" type="button" data-remove-media="${index}">Retirer</button></div>`;
+ }).join(""):"";
+}
+function resetPublishEditor(){
+ $("publish-form").reset();previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];
+ $("photo-preview").innerHTML="";$("video-preview").innerHTML="";$("publish-status").textContent="";
+ $("publish-heading").textContent="Publier une annonce";$("publish-submit").textContent="Enregistrer l’annonce";
+ editingListing=null;existingMedia=[];removedMedia=[];renderExistingMedia();
+}
+$("publish-dialog").addEventListener("close",resetPublishEditor);
+$("publish-dialog").addEventListener("cancel",event=>{if($("publish-submit").disabled)event.preventDefault()});
+function openListingEditor(item){
+ if(!backend.session()||String(item.owner_id)!==String(backend.session().user.id)){showMessage("Modification impossible","Seul le propriétaire connecté peut modifier cette annonce.");return}
+ editingListing=item;existingMedia=Array.isArray(item.media)?[...item.media]:[];removedMedia=[];
+ const form=$("publish-form");
+ for(const name of ["title","type","city","district","price","area","rooms","phone"])form.elements[name].value=item[name]??"";
+ $("publish-heading").textContent="Modifier l’annonce";$("publish-submit").textContent="Enregistrer les modifications";
+ $("publish-status").textContent="";$("photo-preview").innerHTML="";$("video-preview").innerHTML="";
+ $("listing-photos").value="";$("listing-video").value="";renderExistingMedia();
+ $("message-dialog").close();$("publish-dialog").showModal();
+}
 $("listing-photos").addEventListener("change",()=>previewFiles("listing-photos","photo-preview"));
 $("listing-video").addEventListener("change",()=>previewFiles("listing-video","video-preview"));
 $("auth-form").addEventListener("submit",async event=>{
@@ -217,15 +257,16 @@ $("publish-form").addEventListener("submit",async event=>{
  event.preventDefault();const form=event.currentTarget;const data=new FormData(form);const rawPhone=String(data.get("phone")).replace(/[^\d+]/g,"").replace(/^00/,"+");const digits=rawPhone.replace(/\D/g,"");
  const title=String(data.get("title")).trim();
  const photos=Array.from($("listing-photos").files||[]),videos=Array.from($("listing-video").files||[]);
+ const retainedPhotos=existingMedia.filter(entry=>entry.type==="image").length,retainedVideos=existingMedia.filter(entry=>entry.type==="video").length;
  if(title.length<4||title.length>60){showMessage("Titre invalide","Le titre doit contenir entre 4 et 60 caractères.");return}
  if(digits.length<10||digits.length>15){showMessage("Numéro WhatsApp invalide","Saisissez un numéro avec son indicatif international, par exemple +225 07 00 00 00 00.");return}
- if(photos.length>MAX_PHOTOS){showMessage("Trop de photos",`Choisissez ${MAX_PHOTOS} photos maximum.`);return}
+ if(retainedPhotos+photos.length>MAX_PHOTOS){showMessage("Trop de photos",`Une annonce peut contenir ${MAX_PHOTOS} photos maximum, y compris celles déjà conservées.`);return}
  if(photos.some(file=>!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>MAX_PHOTO_BYTES)){showMessage("Photo non acceptée","Chaque photo doit être au format JPG, PNG ou WebP et ne pas dépasser 10 Mo.");return}
- if(videos.length>1||videos.some(file=>!["video/mp4","video/webm","video/quicktime"].includes(file.type)||file.size>MAX_VIDEO_BYTES)){showMessage("Vidéo non acceptée","Choisissez une vidéo MP4, WebM ou MOV de 100 Mo maximum.");return}
+ if(retainedVideos+videos.length>1||videos.some(file=>!["video/mp4","video/webm","video/quicktime"].includes(file.type)||file.size>MAX_VIDEO_BYTES)){showMessage("Vidéo non acceptée","Une annonce peut contenir une seule vidéo MP4, WebM ou MOV de 100 Mo maximum. Retire d’abord la vidéo existante pour la remplacer.");return}
  if(!backend.isConfigured()||!backend.session()){showMessage("Connexion requise","Connectez la base de données puis connectez-vous pour publier une annonce.");return}
- const ownerId=backend.session().user.id,listingId=crypto.randomUUID(),uploaded=[];
- const item={id:listingId,owner_id:ownerId,title,type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:["Annonce récente"],media:[]};
- $("publish-submit").disabled=true;
+ const ownerId=backend.session().user.id,listingId=editingListing?.id||crypto.randomUUID(),uploaded=[];
+ const item={id:listingId,owner_id:ownerId,title,type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:editingListing?.tags||["Annonce récente"],media:[...existingMedia]};
+ $("publish-submit").disabled=true;$("publish-cancel").disabled=true;
  try{
   const files=[...photos,...videos];
   for(let index=0;index<files.length;index++){
@@ -233,13 +274,20 @@ $("publish-form").addEventListener("submit",async event=>{
    const entry=await backend.uploadListingMedia(ownerId,listingId,files[index]);uploaded.push(entry);item.media.push(entry);
   }
   $("publish-status").textContent="Enregistrement de l’annonce…";
-  await backend.createListing(item);
-  form.reset();previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];$("photo-preview").innerHTML="";$("video-preview").innerHTML="";$("publish-status").textContent="";$("publish-dialog").close();typeFilter="";cityFilter="";maxPrice="";query="";$("search").value="";await refreshSharedListings();navigate("list");
+  if(editingListing)await backend.updateListing(listingId,{title:item.title,type:item.type,city:item.city,district:item.district,price:item.price,area:item.area,rooms:item.rooms,phone:item.phone,media:item.media});
+  else await backend.createListing(item);
  }catch(error){
   try{await backend.deleteListingMedia(uploaded.map(entry=>entry.path))}
-  catch(cleanupError){showMessage("Publication impossible",`${error.message} Les médias temporaires n’ont pas pu être supprimés : ${cleanupError.message}`);return}
-  showMessage("Publication impossible",error.message);
- }finally{$("publish-submit").disabled=false;$("publish-status").textContent=""}
+  catch(cleanupError){$("publish-submit").disabled=false;$("publish-cancel").disabled=false;showMessage("Publication impossible",`${error.message} Les médias temporaires n’ont pas pu être supprimés : ${cleanupError.message}`);return}
+  $("publish-submit").disabled=false;$("publish-cancel").disabled=false;
+  showMessage(editingListing?"Modification impossible":"Publication impossible",error.message);return;
+ }
+ let cleanupWarning="";
+ try{await backend.deleteListingMedia(removedMedia.map(entry=>entry.path).filter(Boolean))}
+ catch(error){cleanupWarning=`L’annonce a été modifiée, mais certains anciens médias n’ont pas pu être supprimés : ${error.message}`}
+ resetPublishEditor();$("publish-dialog").close();typeFilter="";cityFilter="";maxPrice="";query="";$("search").value="";await refreshSharedListings();navigate("list");
+ if(cleanupWarning)showMessage("Annonce modifiée",cleanupWarning);
+ $("publish-submit").disabled=false;$("publish-cancel").disabled=false;
 });
 const typeSelect=$("publish-form").elements.type;typeSelect.innerHTML=TYPES.map(name=>`<option>${escapeHTML(name)}</option>`).join("");
 document.documentElement.dataset.theme=load("ma-maison-theme","light");

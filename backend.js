@@ -144,6 +144,10 @@
     createListing: listing => send("/rest/v1/listings", {
       method: "POST", headers: { Prefer: "return=representation" }, body: listing
     }),
+    updateListing: (id, listing) => send(
+      `/rest/v1/listings?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(session.user.id)}`,
+      { method: "PATCH", body: listing }
+    ),
     async uploadListingMedia(ownerId, listingId, file) {
       const path = `${ownerId}/${listingId}/${crypto.randomUUID()}`;
       const response = await fetch(`${baseUrl}/storage/v1/object/listing-media/${path}`, {

@@ -15,4 +15,6 @@ Ouvrez `index.html` dans un navigateur. Aucun outil de compilation n’est néce
 
 Les politiques RLS du schéma rendent la lecture des annonces et de leurs médias publique et limitent la publication, la modification et la suppression au propriétaire connecté. Les demandes de visite ne sont visibles que par leur demandeur et le propriétaire de l’annonce. Chaque annonce accepte jusqu’à 5 photos JPG/PNG/WebP (10 Mo chacune) et 1 vidéo MP4/WebM/MOV (100 Mo). Les annonces fictives intégrées sont signalées comme exemples et n’acceptent aucun contact.
 
+Les propriétaires connectés peuvent modifier les informations d’une annonce depuis **Compte → Mes annonces**. Les médias existants sont conservés par défaut; ils peuvent être retirés ou remplacés lors de l’enregistrement.
+
 Les favoris restent sur l’appareil. Les annonces créées avant la connexion à Supabase ne sont pas transférées automatiquement; elles doivent être republiées.
