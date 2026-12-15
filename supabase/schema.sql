@@ -12,6 +12,8 @@ create table if not exists public.listings (
   area integer not null check (area between 5 and 100000),
   rooms integer not null check (rooms between 0 and 30),
   phone text not null check (phone ~ '^[0-9]{10,15}$'),
+  latitude double precision,
+  longitude double precision,
   tags text[] not null default array['Annonce récente']::text[],
   media jsonb not null default '[]'::jsonb check (jsonb_typeof(media) = 'array'),
   created_at timestamptz not null default now()
@@ -19,6 +21,9 @@ create table if not exists public.listings (
 
 alter table public.listings
   add column if not exists media jsonb not null default '[]'::jsonb;
+alter table public.listings
+  add column if not exists latitude double precision,
+  add column if not exists longitude double precision;
 do $$
 begin
   if not exists (
@@ -41,6 +46,24 @@ begin
         jsonb_array_length(media) <= 6
         and jsonb_array_length(jsonb_path_query_array(media, '$[*] ? (@.type == "image")')) <= 5
         and jsonb_array_length(jsonb_path_query_array(media, '$[*] ? (@.type == "video")')) <= 1
+      );
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.listings'::regclass
+      and conname = 'listings_coordinates_check'
+  ) then
+    alter table public.listings
+      add constraint listings_coordinates_check
+      check (
+        (latitude is null and longitude is null)
+        or (
+          latitude is not null
+          and longitude is not null
+          and
+          latitude between 4.2 and 10.8
+          and longitude between -8.7 and -2.4
+        )
       );
   end if;
 end

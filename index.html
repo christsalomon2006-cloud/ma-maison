@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f8a6a">
 <title>Ma maison — Trouvez votre logement</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{color-scheme:light;--bg:#fff;--surface:#f2f4f4;--ink:#1d2a2e;--muted:#5d6e75;--line:#dfe6e5;--brand:#0f8a6a;--brand-soft:#e2f4ee;--red:#b3173a;--accent:#f28a1a}
 :root[data-theme=dark]{color-scheme:dark;--bg:#111a1d;--surface:#1c282c;--ink:#e8f0ee;--muted:#9bb0b0;--line:#2c3d41;--brand:#3fcf9f;--brand-soft:#17332d;--red:#c8264b;--accent:#f7a545}
@@ -17,6 +18,7 @@ h2{font-size:21px;line-height:1.2;margin:20px 0 12px}.filters{display:grid;grid-
 .tabs{position:fixed;z-index:4;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}.tabs button{flex:1;display:grid;justify-items:center;gap:2px;background:none;border:0;padding:5px 0;font-size:12px}.tabs button[aria-current=page]{color:var(--brand);font-weight:800}.tabs .publish{color:var(--red)}
 dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;border-radius:20px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#102023a8}.dialog-body{padding:18px;display:grid;gap:12px}.dialog-body label{display:grid;gap:4px;color:var(--muted);font-size:14px}.dialog-body input,.dialog-body select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}.close{justify-self:end}.success{padding:14px;border-radius:12px;background:var(--brand-soft)}.account-row{display:flex;align-items:center;gap:12px;width:100%;padding:15px 2px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}.account-row span{flex:1}.account-row em{font-size:12px;font-style:normal;background:var(--accent);color:white;border-radius:99px;padding:1px 8px}
 .media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.media-preview img,.media-preview video{width:100%;height:90px;object-fit:cover;border-radius:10px;background:var(--surface)}.media-item{position:relative}.media-item small{display:block;color:var(--muted);font-size:12px}.media-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.media-gallery img,.media-gallery video{width:100%;max-height:300px;object-fit:cover;border-radius:12px;background:var(--surface)}.art img,.art video{width:100%;height:100%;object-fit:cover}
+.map{width:100%;height:320px;border:1px solid var(--line);border-radius:16px;z-index:0}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.section-title h2{margin-bottom:12px}
 @media(min-width:600px){.filters{grid-template-columns:repeat(4,1fr)}.filters .wide{grid-column:auto}.art{height:150px}}
 </style>
 </head>
@@ -33,6 +35,7 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
   <label>Type<select name="type"></select></label>
   <label>Ville<input required name="city" maxlength="40" placeholder="Abidjan"></label>
   <label>Quartier<input required name="district" maxlength="50" placeholder="Cocody Riviera"></label>
+  <div><label>Emplacement approximatif sur la carte <small class="muted">Facultatif. Choisis un point dans le quartier, sans indiquer l’adresse exacte.</small></label><div id="listing-map" class="map" role="application" aria-label="Choisir l’emplacement approximatif de l’annonce"></div><p id="location-status" class="muted" role="status">Aucun emplacement choisi.</p><button class="ghost" type="button" data-action="clear-map-location">Effacer l’emplacement</button><input type="hidden" name="latitude"><input type="hidden" name="longitude"></div>
   <label>Loyer mensuel (FCFA)<input required type="number" name="price" min="1000" step="1000"></label>
   <label>Surface (m²)<input required type="number" name="area" min="5" max="100000"></label>
   <label>Nombre de pièces<input required type="number" name="rooms" min="0" max="30" value="1"></label>
@@ -58,6 +61,7 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
 <dialog id="message-dialog"><div id="message-content" class="dialog-body"></div></dialog>
 <script src="config.js"></script>
 <script src="backend.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 "use strict";
 const SUPPORT_WA="2250574531962";
@@ -86,13 +90,15 @@ if(!Array.isArray(own))own=[];if(!Array.isArray(favorites))favorites=[];favorite
 const backend=window.MaMaisonBackend;
 let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
 const MAX_PHOTOS=5,MAX_PHOTO_BYTES=10*1024*1024,MAX_VIDEO_BYTES=100*1024*1024;
-let previewUrls=[],editingListing=null,existingMedia=[],removedMedia=[];
+let previewUrls=[],editingListing=null,existingMedia=[],removedMedia=[],listingMap=null,listingMarker=null,resultsMap=null;
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{showMessage("Enregistrement impossible","Le stockage de cet appareil est indisponible ou plein.")}}
 function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTML(title)}</h2><p>${escapeHTML(text)}</p><button class="btn" data-action="close-message">Fermer</button>`;$("message-dialog").showModal()}
 function safeMediaUrl(entry){try{const url=new URL(entry.url);return url.protocol==="https:"?url.href:""}catch{return""}}
+function hasCoordinates(item){return Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude))&&Number(item.latitude)>=4.2&&Number(item.latitude)<=10.8&&Number(item.longitude)>=-8.7&&Number(item.longitude)<=-2.4}
 function card(item){const isFav=favorites.includes(String(item.id)),cover=(item.media||[]).find(entry=>entry.type==="image"&&safeMediaUrl(entry));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}">${cover?`<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`:`<span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span>`}<button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${item.demo?'<span>Exemple — annonce fictive</span>':""}${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
 function filtered(){const q=query.trim().toLocaleLowerCase("fr");return listings.filter(item=>(!q||`${item.title} ${item.type} ${item.city} ${item.district}`.toLocaleLowerCase("fr").includes(q))&&(!typeFilter||item.type===typeFilter)&&(!cityFilter||item.city===cityFilter)&&(!maxPrice||item.price<=Number(maxPrice))).sort((a,b)=>sort==="price"?a.price-b.price:sort==="price-desc"?b.price-a.price:b.area-a.area)}
 function render(){
+ if(resultsMap){resultsMap.remove();resultsMap=null}
  document.querySelectorAll(".tabs [data-tab]").forEach(button=>{if(button.dataset.tab===tab)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
  const view=$("view");let html="";
  if(tab==="home"){
@@ -103,9 +109,12 @@ function render(){
  }else if(tab==="list"){
   const cities=[...new Set(listings.map(item=>item.city))].sort();
   const items=filtered();
-  html=`<h2>Logements à louer</h2><div class="chips">${["Tous",...TYPES].map(name=>`<button class="ghost${(name==="Tous"&&!typeFilter)||typeFilter===name?" on":""}" data-filter-type="${name==="Tous"?"":escapeHTML(name)}">${escapeHTML(name)}</button>`).join("")}</div>
+  html=`<div class="section-title"><h2>Logements à louer</h2><button class="ghost" data-tab="map">Voir la carte</button></div><div class="chips">${["Tous",...TYPES].map(name=>`<button class="ghost${(name==="Tous"&&!typeFilter)||typeFilter===name?" on":""}" data-filter-type="${name==="Tous"?"":escapeHTML(name)}">${escapeHTML(name)}</button>`).join("")}</div>
   <div class="filters"><select id="city-filter" aria-label="Filtrer par ville"><option value="">Toutes les villes</option>${cities.map(city=>`<option value="${escapeHTML(city)}"${cityFilter===city?" selected":""}>${escapeHTML(city)}</option>`).join("")}</select><input id="price-filter" type="number" min="0" step="10000" value="${escapeHTML(maxPrice)}" placeholder="Budget max" aria-label="Budget maximum en FCFA"><select id="sort-filter" aria-label="Trier les annonces"><option value="price"${sort==="price"?" selected":""}>Prix croissant</option><option value="price-desc"${sort==="price-desc"?" selected":""}>Prix décroissant</option><option value="area"${sort==="area"?" selected":""}>Surface</option></select></div>
   <p class="muted">${items.length} annonce${items.length===1?"":"s"}</p>${remoteError?`<div class="empty" role="alert">Impossible de charger les annonces partagées : ${escapeHTML(remoteError)}</div>`:""}${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Aucun logement ne correspond. Essayez d’élargir votre recherche.</div>`}`;
+ }else if(tab==="map"){
+  const withLocation=listings.filter(hasCoordinates);
+  html=`<div class="section-title"><h2>Carte des logements</h2><button class="ghost" data-tab="list">Liste</button></div><p class="muted">Les repères sont approximatifs et placés par les propriétaires.</p><div id="results-map" class="map" role="application" aria-label="Carte des logements"></div>${withLocation.length?`<p class="muted">${withLocation.length} annonce${withLocation.length===1?"":"s"} sur la carte. Les annonces sans emplacement choisi ne sont pas affichées.</p>`:`<div class="empty">Aucune annonce n’a encore de repère. Les propriétaires peuvent en ajouter un en modifiant leur annonce.</div>`}${remoteError?`<div class="empty" role="alert">${escapeHTML(remoteError)}</div>`:""}`;
  }else if(tab==="favorites"){
   const items=listings.filter(item=>favorites.includes(String(item.id)));
   html=`<h2>Mes favoris</h2>${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Touchez le ♡ sur une annonce pour la retrouver ici.</div>`}`;
@@ -121,6 +130,41 @@ function render(){
   <h2>Mon compte</h2><button class="account-row" data-action="profile"><span>Modifier mon profil</span>›</button><button class="account-row" data-action="theme"><span>Changer le thème clair/sombre</span>›</button><button class="account-row" data-action="erase"><span>Effacer mes données locales</span>›</button>`;
  }
  view.innerHTML=html;
+ if(tab==="map")renderResultsMap();
+}
+function renderResultsMap(){
+ const container=$("results-map");
+ if(!window.L){container.outerHTML='<div class="empty" role="status">La carte ne peut pas être chargée pour le moment. Vérifie ta connexion Internet et réessaie.</div>';return}
+ resultsMap=L.map(container,{maxBounds:L.latLngBounds([4.2,-8.7],[10.8,-2.4]),maxBoundsViscosity:1}).setView([5.35,-4.0],7);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(resultsMap);
+ const located=listings.filter(hasCoordinates);
+ const markers=[];
+ located.forEach(item=>{
+  const marker=L.marker([Number(item.latitude),Number(item.longitude)]).addTo(resultsMap);
+  marker.bindPopup(`<strong>${escapeHTML(item.title)}</strong><br>${escapeHTML(item.district)}, ${escapeHTML(item.city)}<br>${money(item.price)}<br><button class="btn" type="button" data-open="${escapeHTML(item.id)}">Voir l’annonce</button>`);
+  markers.push(marker);
+ });
+ if(markers.length)resultsMap.fitBounds(L.featureGroup(markers).getBounds().pad(.15),{maxZoom:14});
+ setTimeout(()=>resultsMap?.invalidateSize(),100);
+}
+function setPickerLocation(latitude,longitude){
+ const form=$("publish-form"),lat=Number(latitude),lon=Number(longitude);
+ form.elements.latitude.value=lat.toFixed(6);form.elements.longitude.value=lon.toFixed(6);
+ if(listingMarker)listingMarker.setLatLng([lat,lon]);
+ else listingMarker=window.L.marker([lat,lon]).addTo(listingMap);
+ $("location-status").textContent="Repère approximatif sélectionné. L’adresse exacte n’est pas affichée.";
+}
+function initLocationPicker(item=null){
+ if(listingMap){listingMap.remove();listingMap=null;listingMarker=null}
+ const form=$("publish-form");
+ if(!window.L){$("location-status").textContent="Carte indisponible; l’emplacement reste facultatif.";return}
+ const hasLocation=item&&hasCoordinates(item),center=hasLocation?[Number(item.latitude),Number(item.longitude)]:[5.35,-4.0];
+ listingMap=L.map("listing-map",{maxBounds:L.latLngBounds([4.2,-8.7],[10.8,-2.4]),maxBoundsViscosity:1}).setView(center,hasLocation?14:7);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(listingMap);
+ if(hasLocation){form.elements.latitude.value=item.latitude;form.elements.longitude.value=item.longitude;listingMarker=L.marker(center).addTo(listingMap);$("location-status").textContent="Repère approximatif sélectionné. L’adresse exacte n’est pas affichée."}
+ else{form.elements.latitude.value="";form.elements.longitude.value="";$("location-status").textContent="Facultatif : touche la carte pour choisir un repère approximatif."}
+ listingMap.on("click",event=>setPickerLocation(event.latlng.lat,event.latlng.lng));
+ setTimeout(()=>listingMap?.invalidateSize(),100);
 }
 function openListing(id){
  const item=listings.find(entry=>String(entry.id)===String(id));if(!item)return;
@@ -169,8 +213,13 @@ document.addEventListener("click",async event=>{
    if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase avant de publier des annonces partagées. Consultez le fichier README du projet.");break}
    if(!backend.session()){pendingPublish=true;$("auth-dialog").showModal();break}
    resetPublishEditor();
-   $("publish-dialog").showModal();break;
+   $("publish-dialog").showModal();initLocationPicker();break;
   case"close-publish":$("publish-dialog").close();resetPublishEditor();break;
+  case"clear-map-location":
+   $("publish-form").elements.latitude.value="";$("publish-form").elements.longitude.value="";
+   if(listingMarker&&listingMap){listingMap.removeLayer(listingMarker);listingMarker=null}
+   $("location-status").textContent="Aucun emplacement choisi.";
+   break;
   case"close-auth":$("auth-dialog").close();pendingPublish=false;break;
   case"close-detail":$("detail-dialog").close();break;
   case"close-message":$("message-dialog").close();break;
@@ -223,6 +272,7 @@ function resetPublishEditor(){
  $("publish-form").reset();previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];
  $("photo-preview").innerHTML="";$("video-preview").innerHTML="";$("publish-status").textContent="";
  $("publish-heading").textContent="Publier une annonce";$("publish-submit").textContent="Enregistrer l’annonce";
+ if(listingMap){listingMap.remove();listingMap=null;listingMarker=null}
  editingListing=null;existingMedia=[];removedMedia=[];renderExistingMedia();
 }
 $("publish-dialog").addEventListener("close",resetPublishEditor);
@@ -235,7 +285,8 @@ function openListingEditor(item){
  $("publish-heading").textContent="Modifier l’annonce";$("publish-submit").textContent="Enregistrer les modifications";
  $("publish-status").textContent="";$("photo-preview").innerHTML="";$("video-preview").innerHTML="";
  $("listing-photos").value="";$("listing-video").value="";renderExistingMedia();
- $("message-dialog").close();$("publish-dialog").showModal();
+ $("publish-dialog").showModal();initLocationPicker(item);
+ $("message-dialog").close();
 }
 $("listing-photos").addEventListener("change",()=>previewFiles("listing-photos","photo-preview"));
 $("listing-video").addEventListener("change",()=>previewFiles("listing-video","video-preview"));
@@ -249,7 +300,7 @@ $("auth-form").addEventListener("submit",async event=>{
    if(!backend.session()){$("auth-dialog").close();pendingPublish=false;showMessage("Vérifiez votre e-mail","Votre compte est créé. Ouvrez le lien de confirmation reçu par e-mail pour vous connecter.");return}
   }else await backend.signIn(String(form.get("email")).trim(),String(form.get("password")));
   $("auth-dialog").close();render();
-  if(pendingPublish){pendingPublish=false;$("publish-dialog").showModal()}
+  if(pendingPublish){pendingPublish=false;$("publish-dialog").showModal();initLocationPicker()}
   await refreshSharedListings();
  }catch(error){showMessage("Connexion impossible",error.message)}
 });
@@ -265,7 +316,9 @@ $("publish-form").addEventListener("submit",async event=>{
  if(retainedVideos+videos.length>1||videos.some(file=>!["video/mp4","video/webm","video/quicktime"].includes(file.type)||file.size>MAX_VIDEO_BYTES)){showMessage("Vidéo non acceptée","Une annonce peut contenir une seule vidéo MP4, WebM ou MOV de 100 Mo maximum. Retire d’abord la vidéo existante pour la remplacer.");return}
  if(!backend.isConfigured()||!backend.session()){showMessage("Connexion requise","Connectez la base de données puis connectez-vous pour publier une annonce.");return}
  const ownerId=backend.session().user.id,listingId=editingListing?.id||crypto.randomUUID(),uploaded=[];
- const item={id:listingId,owner_id:ownerId,title,type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:editingListing?.tags||["Annonce récente"],media:[...existingMedia]};
+ const latitude=String(data.get("latitude")||""),longitude=String(data.get("longitude")||"");
+ const coordinates=latitude&&longitude?{latitude:Number(latitude),longitude:Number(longitude)}:{latitude:null,longitude:null};
+ const item={id:listingId,owner_id:ownerId,title,type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,...coordinates,tags:editingListing?.tags||["Annonce récente"],media:[...existingMedia]};
  $("publish-submit").disabled=true;$("publish-cancel").disabled=true;
  try{
   const files=[...photos,...videos];
@@ -274,7 +327,7 @@ $("publish-form").addEventListener("submit",async event=>{
    const entry=await backend.uploadListingMedia(ownerId,listingId,files[index]);uploaded.push(entry);item.media.push(entry);
   }
   $("publish-status").textContent="Enregistrement de l’annonce…";
-  if(editingListing)await backend.updateListing(listingId,{title:item.title,type:item.type,city:item.city,district:item.district,price:item.price,area:item.area,rooms:item.rooms,phone:item.phone,media:item.media});
+  if(editingListing)await backend.updateListing(listingId,{title:item.title,type:item.type,city:item.city,district:item.district,price:item.price,area:item.area,rooms:item.rooms,phone:item.phone,latitude:item.latitude,longitude:item.longitude,media:item.media});
   else await backend.createListing(item);
  }catch(error){
   try{await backend.deleteListingMedia(uploaded.map(entry=>entry.path))}
