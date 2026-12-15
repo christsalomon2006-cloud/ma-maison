@@ -28,7 +28,7 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
 </nav>
 <dialog id="publish-dialog"><form id="publish-form" class="dialog-body">
   <h2>Publier une annonce</h2>
-  <label>Titre<input required name="title" maxlength="60" placeholder="Ex. Appartement 3 pièces climatisé"></label>
+  <label>Titre<input required name="title" minlength="4" maxlength="60" placeholder="Ex. Appartement 3 pièces climatisé"><small class="muted">4 à 60 caractères</small></label>
   <label>Type<select name="type"></select></label>
   <label>Ville<input required name="city" maxlength="40" placeholder="Abidjan"></label>
   <label>Quartier<input required name="district" maxlength="50" placeholder="Cocody Riviera"></label>
@@ -195,9 +195,11 @@ $("auth-form").addEventListener("submit",async event=>{
 });
 $("publish-form").addEventListener("submit",async event=>{
  event.preventDefault();const form=event.currentTarget;const data=new FormData(form);const rawPhone=String(data.get("phone")).replace(/[^\d+]/g,"").replace(/^00/,"+");const digits=rawPhone.replace(/\D/g,"");
+ const title=String(data.get("title")).trim();
+ if(title.length<4||title.length>60){showMessage("Titre invalide","Le titre doit contenir entre 4 et 60 caractères.");return}
  if(digits.length<10||digits.length>15){showMessage("Numéro WhatsApp invalide","Saisissez un numéro avec son indicatif international, par exemple +225 07 00 00 00 00.");return}
  if(!backend.isConfigured()||!backend.session()){showMessage("Connexion requise","Connectez la base de données puis connectez-vous pour publier une annonce.");return}
- const item={owner_id:backend.session().user.id,title:String(data.get("title")).trim(),type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:["Annonce récente"]};
+ const item={owner_id:backend.session().user.id,title,type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:["Annonce récente"]};
  try{
   await backend.createListing(item);
   form.reset();$("publish-dialog").close();typeFilter="";cityFilter="";maxPrice="";query="";$("search").value="";await refreshSharedListings();navigate("list");
