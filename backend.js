@@ -1,0 +1,153 @@
+(() => {
+  "use strict";
+
+  const config = window.MA_MAISON_CONFIG || {};
+  const baseUrl = String(config.supabaseUrl || "").replace(/\/+$/, "");
+  const anonKey = String(config.supabaseAnonKey || "");
+  let session = loadSession();
+
+  function isConfigured() {
+    return /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(baseUrl)
+      && !baseUrl.includes("YOUR_PROJECT_REF")
+      && anonKey.length > 20
+      && !anonKey.includes("YOUR_SUPABASE");
+  }
+
+  function loadSession() {
+    try {
+      return JSON.parse(localStorage.getItem("ma-maison-session")) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function storeSession(value) {
+    session = value;
+    try {
+      if (value) localStorage.setItem("ma-maison-session", JSON.stringify(value));
+      else localStorage.removeItem("ma-maison-session");
+    } catch {
+      throw new Error("Impossible de mémoriser la session sur cet appareil.");
+    }
+  }
+
+  function messageFor(response, data) {
+    return data?.msg || data?.message || data?.error_description
+      || data?.details || `La requête a échoué (${response.status}).`;
+  }
+
+  async function send(path, options = {}, retry = true) {
+    if (!isConfigured()) throw new Error("La connexion à la base de données n’est pas encore configurée.");
+    const headers = {
+      apikey: anonKey,
+      Authorization: `Bearer ${session?.access_token || anonKey}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    };
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: options.method || "GET",
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    });
+    const data = response.status === 204 ? null : await response.json().catch(() => null);
+    if (response.status === 401 && session?.refresh_token && retry) {
+      await refreshSession();
+      return send(path, options, false);
+    }
+    if (!response.ok) throw new Error(messageFor(response, data));
+    return data;
+  }
+
+  async function refreshSession() {
+    const refreshToken = session?.refresh_token;
+    if (!refreshToken) {
+      storeSession(null);
+      throw new Error("Votre session a expiré. Veuillez vous reconnecter.");
+    }
+    const response = await fetch(`${baseUrl}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { apikey: anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.access_token) {
+      storeSession(null);
+      throw new Error("Votre session a expiré. Veuillez vous reconnecter.");
+    }
+    storeSession(data);
+  }
+
+  async function authenticate(path, credentials) {
+    const response = await fetch(`${baseUrl}/auth/v1/${path}`, {
+      method: "POST",
+      headers: { apikey: anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify(credentials)
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(messageFor(response, data));
+    if (data?.access_token) storeSession(data);
+    return data;
+  }
+
+  async function verifyEmailLink() {
+    const url = new URL(window.location.href);
+    const tokenHash = url.searchParams.get("token_hash");
+    const type = url.searchParams.get("type");
+    const fragment = new URLSearchParams(url.hash.replace(/^#/, ""));
+    if (fragment.get("error_description")) throw new Error(fragment.get("error_description"));
+    const accessToken = fragment.get("access_token");
+    const refreshToken = fragment.get("refresh_token");
+    if (accessToken && refreshToken) {
+      const response = await fetch(`${baseUrl}/auth/v1/user`, {
+        headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` }
+      });
+      const user = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageFor(response, user));
+      storeSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: Number(fragment.get("expires_in") || 3600),
+        token_type: fragment.get("token_type") || "bearer",
+        user
+      });
+      url.hash = "";
+      window.history.replaceState({}, "", url);
+      return true;
+    }
+    if (!tokenHash || type !== "signup") return false;
+    await authenticate("verify", { token_hash: tokenHash, type });
+    url.searchParams.delete("token_hash");
+    url.searchParams.delete("type");
+    window.history.replaceState({}, "", url);
+    return true;
+  }
+
+  window.MaMaisonBackend = {
+    isConfigured,
+    session: () => session,
+    signUp: (email, password) => authenticate("signup", {
+      email,
+      password,
+      options: { emailRedirectTo: window.location.href }
+    }),
+    signIn: (email, password) => authenticate("token?grant_type=password", { email, password }),
+    verifyEmailLink,
+    async signOut() {
+      try {
+        if (session?.access_token) await send("/auth/v1/logout", { method: "POST" });
+      } finally {
+        storeSession(null);
+      }
+    },
+    getListings: () => send("/rest/v1/listings?select=*&order=created_at.desc"),
+    getMyListings: () => send(`/rest/v1/listings?select=*&owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`),
+    createListing: listing => send("/rest/v1/listings", {
+      method: "POST", headers: { Prefer: "return=representation" }, body: listing
+    }),
+    deleteListing: id => send(`/rest/v1/listings?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(session.user.id)}`, { method: "DELETE" }),
+    createVisit: visit => send("/rest/v1/visits", {
+      method: "POST", headers: { Prefer: "return=minimal" }, body: visit
+    }),
+    getReceivedVisits: () => send(`/rest/v1/visits?select=id,name,email,visit_date,listing:listings!inner(title,owner_id)&listing.owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`)
+  };
+})();

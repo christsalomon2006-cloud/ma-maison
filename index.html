@@ -38,8 +38,19 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
   <label>WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
   <button class="btn" type="submit">Enregistrer l’annonce</button><button class="ghost" type="button" data-action="close-publish">Annuler</button>
 </form></dialog>
+<dialog id="auth-dialog"><form id="auth-form" class="dialog-body">
+  <button class="ghost close" type="button" data-action="close-auth">Fermer</button>
+  <h2>Connexion ou création de compte</h2>
+  <p class="muted">Un compte est nécessaire pour publier une annonce ou demander une visite.</p>
+  <label>E-mail<input required type="email" name="email" autocomplete="email"></label>
+  <label>Mot de passe<input required type="password" name="password" minlength="8" autocomplete="current-password"></label>
+  <button class="btn" type="submit" name="mode" value="signin">Se connecter</button>
+  <button class="ghost" type="submit" name="mode" value="signup">Créer un compte</button>
+</form></dialog>
 <dialog id="detail-dialog"><div id="detail-content" class="dialog-body"></div></dialog>
 <dialog id="message-dialog"><div id="message-content" class="dialog-body"></div></dialog>
+<script src="config.js"></script>
+<script src="backend.js"></script>
 <script>
 "use strict";
 const SUPPORT_WA="2250574531962";
@@ -58,22 +69,25 @@ const SAMPLE=[
  {id:11,title:"Bureau climatisé dans immeuble",type:"Bureau",city:"Abidjan",district:"Plateau",price:350000,area:40,rooms:2,tags:["Climatisé","Ascenseur"],emoji:"💼"},
  {id:12,title:"Chambre meublée avec salle de bain",type:"Chambre meublée",city:"Abidjan",district:"Cocody Angré",price:75000,area:16,rooms:1,tags:["Meublée","Salle de bain"],emoji:"🛏️"}
 ];
+SAMPLE.forEach(item=>item.demo=true);
 const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const money=value=>new Intl.NumberFormat("fr-FR").format(value)+" FCFA";
 function load(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value===null?fallback:value}catch{return fallback}}
 let own=load("ma-maison-own",[]),favorites=load("ma-maison-favorites",[]),profile=load("ma-maison-profile",{name:"",phone:""});
-let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price";
+if(!Array.isArray(own))own=[];if(!Array.isArray(favorites))favorites=[];favorites=favorites.map(String);
+const backend=window.MaMaisonBackend;
+let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{showMessage("Enregistrement impossible","Le stockage de cet appareil est indisponible ou plein.")}}
 function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTML(title)}</h2><p>${escapeHTML(text)}</p><button class="btn" data-action="close-message">Fermer</button>`;$("message-dialog").showModal()}
-function card(item){const isFav=favorites.includes(item.id);return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span><button class="fav" data-favorite="${item.id}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${item.id}">Voir le logement</button></div></article>`}
+function card(item){const isFav=favorites.includes(String(item.id));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span><button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${item.demo?'<span>Exemple — annonce fictive</span>':""}${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
 function filtered(){const q=query.trim().toLocaleLowerCase("fr");return listings.filter(item=>(!q||`${item.title} ${item.type} ${item.city} ${item.district}`.toLocaleLowerCase("fr").includes(q))&&(!typeFilter||item.type===typeFilter)&&(!cityFilter||item.city===cityFilter)&&(!maxPrice||item.price<=Number(maxPrice))).sort((a,b)=>sort==="price"?a.price-b.price:sort==="price-desc"?b.price-a.price:b.area-a.area)}
 function render(){
  document.querySelectorAll(".tabs [data-tab]").forEach(button=>{if(button.dataset.tab===tab)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
  const view=$("view");let html="";
  if(tab==="home"){
   const cheapest=[...listings].sort((a,b)=>a.price-b.price).slice(0,4);
-  html=`<section class="hero"><h1>Trouvez votre chez-vous en Côte d’Ivoire</h1><p>Appartements, maisons, studios et bien plus.</p><button class="btn" data-tab="list">Découvrir les logements</button></section>
+  html=`<section class="hero"><h1>Trouvez votre chez-vous en Côte d’Ivoire</h1><p>Appartements, maisons, studios et bien plus.</p><button class="btn" data-tab="list">Découvrir les logements</button></section>${backend.isConfigured()?"":`<p class="empty">Les annonces affichées sont des exemples. La base de données doit être reliée avant de publier des annonces partagées.</p>`}
   <h2>Explorer par catégorie</h2><div class="horizontal">${TYPES.map((name,index)=>`<button class="tile" data-filter-type="${escapeHTML(name)}"><b aria-hidden="true">${["🏢","🏡","🛋️","👥","🏪","🏞️","💼","🛏️"][index]}</b>${escapeHTML(name)}</button>`).join("")}</div>
   <h2>Petits loyers</h2><div class="horizontal">${cheapest.map(card).join("")}</div><h2>Nouveautés</h2><div class="grid">${listings.slice(0,6).map(card).join("")}</div>`;
  }else if(tab==="list"){
@@ -81,54 +95,129 @@ function render(){
   const items=filtered();
   html=`<h2>Logements à louer</h2><div class="chips">${["Tous",...TYPES].map(name=>`<button class="ghost${(name==="Tous"&&!typeFilter)||typeFilter===name?" on":""}" data-filter-type="${name==="Tous"?"":escapeHTML(name)}">${escapeHTML(name)}</button>`).join("")}</div>
   <div class="filters"><select id="city-filter" aria-label="Filtrer par ville"><option value="">Toutes les villes</option>${cities.map(city=>`<option value="${escapeHTML(city)}"${cityFilter===city?" selected":""}>${escapeHTML(city)}</option>`).join("")}</select><input id="price-filter" type="number" min="0" step="10000" value="${escapeHTML(maxPrice)}" placeholder="Budget max" aria-label="Budget maximum en FCFA"><select id="sort-filter" aria-label="Trier les annonces"><option value="price"${sort==="price"?" selected":""}>Prix croissant</option><option value="price-desc"${sort==="price-desc"?" selected":""}>Prix décroissant</option><option value="area"${sort==="area"?" selected":""}>Surface</option></select></div>
-  <p class="muted">${items.length} annonce${items.length===1?"":"s"}</p>${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Aucun logement ne correspond. Essayez d’élargir votre recherche.</div>`}`;
+  <p class="muted">${items.length} annonce${items.length===1?"":"s"}</p>${remoteError?`<div class="empty" role="alert">Impossible de charger les annonces partagées : ${escapeHTML(remoteError)}</div>`:""}${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Aucun logement ne correspond. Essayez d’élargir votre recherche.</div>`}`;
  }else if(tab==="favorites"){
-  const items=listings.filter(item=>favorites.includes(item.id));
+  const items=listings.filter(item=>favorites.includes(String(item.id)));
   html=`<h2>Mes favoris</h2>${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Touchez le ♡ sur une annonce pour la retrouver ici.</div>`}`;
  }else{
-  html=`<h2>Bonjour${profile.name?`, ${escapeHTML(profile.name)}`:""} !</h2><p class="muted">Vos données et annonces sont enregistrées uniquement sur cet appareil.</p>
+  const session=backend.session();
+  const accountStatus=!backend.isConfigured()
+   ?`<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces visibles sont des exemples.</p>`
+   :session
+    ?`<p class="muted">Connecté avec ${escapeHTML(session.user?.email||"votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>`
+    :`<p class="muted">Connectez-vous pour publier une annonce ou demander une visite.</p><button class="btn" data-action="auth">Se connecter ou créer un compte</button>`;
+  html=`<h2>Bonjour${profile.name?`, ${escapeHTML(profile.name)}`:""} !</h2>${accountStatus}
   <a class="btn" href="https://wa.me/${SUPPORT_WA}" target="_blank" rel="noopener">Contacter l’assistance sur WhatsApp</a>
-  <h2>Mon compte</h2><button class="account-row" data-action="profile"><span>Modifier mon profil</span>›</button><button class="account-row" data-action="my-listings"><span>Mes annonces</span><em>${own.length}</em>›</button><button class="account-row" data-action="theme"><span>Changer le thème clair/sombre</span>›</button><button class="account-row" data-action="erase"><span>Effacer mes données locales</span>›</button>`;
+  <h2>Mon compte</h2><button class="account-row" data-action="profile"><span>Modifier mon profil</span>›</button><button class="account-row" data-action="theme"><span>Changer le thème clair/sombre</span>›</button><button class="account-row" data-action="erase"><span>Effacer mes données locales</span>›</button>`;
  }
  view.innerHTML=html;
 }
 function openListing(id){
- const item=listings.find(entry=>entry.id===id);if(!item)return;
- $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p><div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a><button class="ghost" data-action="share" data-id="${item.id}">Partager l’annonce</button><form id="visit-form"><h3>Demander une visite</h3><p class="muted">La demande restera enregistrée sur cet appareil. Contactez le propriétaire sur WhatsApp pour la lui transmettre.</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`;
+ const item=listings.find(entry=>String(entry.id)===String(id));if(!item)return;
+ const accountRequired=backend.isConfigured();
+ $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p>${item.demo?'<p class="empty">Annonce fictive de démonstration : aucun logement ni propriétaire réel.</p>':""}<div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div>${item.demo?"":`<a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a>`}<button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button>${item.demo?"":`<form id="visit-form"><h3>Demander une visite</h3><p class="muted">${accountRequired?"Connectez-vous pour transmettre la demande au propriétaire.":"La demande reste enregistrée uniquement sur cet appareil."}</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`}`;
  $("detail-dialog").showModal();
- $("visit-form").addEventListener("submit",event=>{event.preventDefault();const form=new FormData(event.currentTarget);const visits=load("ma-maison-visits",[]);visits.unshift({title:item.title,date:form.get("date"),email:form.get("email")});save("ma-maison-visits",visits);$("visit-form").innerHTML='<div class="success" role="status">Demande enregistrée sur cet appareil. Pour prévenir le propriétaire, utilisez le bouton WhatsApp ci-dessus.</div>'});
+ if(item.demo)return;
+ $("visit-form").addEventListener("submit",async event=>{
+  event.preventDefault();const form=new FormData(event.currentTarget);
+  if(backend.isConfigured()&&!backend.session()){$("auth-dialog").showModal();return}
+  try{
+   if(backend.isConfigured())await backend.createVisit({listing_id:item.id,requester_id:backend.session().user.id,name:String(form.get("name")).trim(),email:String(form.get("email")).trim(),visit_date:form.get("date")});
+   else{const visits=load("ma-maison-visits",[]);visits.unshift({title:item.title,date:form.get("date"),email:form.get("email")});save("ma-maison-visits",visits)}
+   $("visit-form").innerHTML=`<div class="success" role="status">${backend.isConfigured()?"Demande transmise au propriétaire.":"Demande enregistrée uniquement sur cet appareil."}</div>`;
+  }catch(error){showMessage("Demande non enregistrée",error.message)}
+ });
 }
 function navigate(next){tab=next;window.scrollTo(0,0);render()}
-document.addEventListener("click",event=>{
+document.addEventListener("click",async event=>{
  const target=event.target.closest("button");if(!target)return;
  if(target.dataset.tab){navigate(target.dataset.tab);return}
  if(target.dataset.filterType!==undefined){typeFilter=target.dataset.filterType;cityFilter="";maxPrice="";navigate("list");return}
- if(target.dataset.favorite){const id=Number(target.dataset.favorite);favorites=favorites.includes(id)?favorites.filter(value=>value!==id):[...favorites,id];save("ma-maison-favorites",favorites);render();return}
- if(target.dataset.open){openListing(Number(target.dataset.open));return}
+ if(target.dataset.favorite){const id=String(target.dataset.favorite);favorites=favorites.includes(id)?favorites.filter(value=>value!==id):[...favorites,id];save("ma-maison-favorites",favorites);render();return}
+ if(target.dataset.open){openListing(target.dataset.open);return}
+ if(target.dataset.delete){
+  const id=String(target.dataset.delete);
+  try{
+   if(backend.isConfigured()&&backend.session())await backend.deleteListing(id);
+   else{own=own.filter(item=>String(item.id)!==id);save("ma-maison-own",own)}
+   listings=listings.filter(item=>String(item.id)!==id);favorites=favorites.filter(value=>value!==id);save("ma-maison-favorites",favorites);target.parentElement.remove();
+  }catch(error){showMessage("Suppression impossible",error.message)}
+  return;
+ }
  switch(target.dataset.action){
-  case"publish":$("publish-dialog").showModal();break;
+  case"publish":
+   if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase avant de publier des annonces partagées. Consultez le fichier README du projet.");break}
+   if(!backend.session()){pendingPublish=true;$("auth-dialog").showModal();break}
+   $("publish-dialog").showModal();break;
   case"close-publish":$("publish-dialog").close();break;
+  case"close-auth":$("auth-dialog").close();pendingPublish=false;break;
   case"close-detail":$("detail-dialog").close();break;
   case"close-message":$("message-dialog").close();break;
+  case"auth":
+   if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase à partir des instructions du README avant de créer un compte.");break}
+   $("auth-dialog").showModal();break;
+  case"sign-out":
+   try{await backend.signOut();render()}catch(error){showMessage("Déconnexion impossible",error.message)}
+   break;
   case"profile":$("message-content").innerHTML=`<h2>Mon profil</h2><form id="profile-form" class="dialog-body"><label>Prénom<input name="name" maxlength="40" value="${escapeHTML(profile.name)}"></label><label>Téléphone<input name="phone" type="tel" value="${escapeHTML(profile.phone)}"></label><button class="btn">Enregistrer</button><button class="ghost" type="button" data-action="close-message">Annuler</button></form>`;$("message-dialog").showModal();$("profile-form").addEventListener("submit",e=>{e.preventDefault();const data=new FormData(e.currentTarget);profile={name:data.get("name").trim(),phone:data.get("phone").trim()};save("ma-maison-profile",profile);$("message-dialog").close();render()});break;
-  case"my-listings":$("message-content").innerHTML=`<h2>Mes annonces</h2>${own.length?own.map(item=>`<p>${escapeHTML(item.title)} — ${money(item.price)} <button class="ghost" data-delete="${item.id}">Supprimer</button></p>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();break;
+  case"my-listings":
+   try{
+    const items=backend.isConfigured()&&backend.session()?await backend.getMyListings():own;
+    $("message-content").innerHTML=`<h2>Mes annonces</h2>${items.length?items.map(item=>`<p>${escapeHTML(item.title)} — ${money(item.price)} <button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></p>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
+   }catch(error){showMessage("Annonces indisponibles",error.message)}
+   break;
+  case"received-visits":
+   try{
+    const visits=await backend.getReceivedVisits();
+    $("message-content").innerHTML=`<h2>Demandes reçues</h2>${visits.length?visits.map(visit=>`<div class="success"><b>${escapeHTML(visit.listing.title)}</b><br>${escapeHTML(visit.name)} — ${escapeHTML(visit.email)}<br>Visite souhaitée le ${escapeHTML(visit.visit_date)}</div>`).join(""):"<p>Aucune demande pour vos annonces.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
+   }catch(error){showMessage("Demandes indisponibles",error.message)}
+   break;
   case"erase":if(window.confirm("Effacer vos annonces, favoris, profil et demandes de visite de cet appareil ?")){["ma-maison-own","ma-maison-favorites","ma-maison-profile","ma-maison-visits"].forEach(key=>localStorage.removeItem(key));own=[];favorites=[];profile={name:"",phone:""};listings=[...SAMPLE];render()}break;
   case"theme":{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("ma-maison-theme",dark?"dark":"light");break}
-  case"share":{const item=listings.find(entry=>entry.id===Number(target.dataset.id));if(item&&navigator.share)navigator.share({title:item.title,text:`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`}).catch(()=>{});else if(item)showMessage("Partager l’annonce",`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`);break}
+  case"share":{const item=listings.find(entry=>String(entry.id)===String(target.dataset.id));if(item&&navigator.share)navigator.share({title:item.title,text:`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`}).catch(()=>{});else if(item)showMessage("Partager l’annonce",`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`);break}
  }
 });
-document.addEventListener("click",event=>{const target=event.target.closest("[data-delete]");if(!target)return;const id=Number(target.dataset.delete);own=own.filter(item=>item.id!==id);listings=listings.filter(item=>item.id!==id);favorites=favorites.filter(value=>value!==id);save("ma-maison-own",own);save("ma-maison-favorites",favorites);target.parentElement.remove();render()});
 document.addEventListener("change",event=>{if(event.target.id==="city-filter"){cityFilter=event.target.value;render()}if(event.target.id==="price-filter"){maxPrice=event.target.value;render()}if(event.target.id==="sort-filter"){sort=event.target.value;render()}});
 $("search").addEventListener("input",event=>{query=event.target.value;navigate("list")});
-$("publish-form").addEventListener("submit",event=>{
+$("auth-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase avant de créer un compte.");return}
+ const form=new FormData(event.currentTarget),mode=event.submitter?.value;
+ try{
+  if(mode==="signup"){
+   await backend.signUp(String(form.get("email")).trim(),String(form.get("password")));
+   if(!backend.session()){$("auth-dialog").close();pendingPublish=false;showMessage("Vérifiez votre e-mail","Votre compte est créé. Ouvrez le lien de confirmation reçu par e-mail pour vous connecter.");return}
+  }else await backend.signIn(String(form.get("email")).trim(),String(form.get("password")));
+  $("auth-dialog").close();render();
+  if(pendingPublish){pendingPublish=false;$("publish-dialog").showModal()}
+  await refreshSharedListings();
+ }catch(error){showMessage("Connexion impossible",error.message)}
+});
+$("publish-form").addEventListener("submit",async event=>{
  event.preventDefault();const data=new FormData(event.currentTarget);const rawPhone=String(data.get("phone")).replace(/[^\d+]/g,"").replace(/^00/,"+");const digits=rawPhone.replace(/\D/g,"");
  if(digits.length<10||digits.length>15){showMessage("Numéro WhatsApp invalide","Saisissez un numéro avec son indicatif international, par exemple +225 07 00 00 00 00.");return}
- const item={id:Date.now(),title:data.get("title").trim(),type:data.get("type"),city:data.get("city").trim(),district:data.get("district").trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:["Annonce récente"],emoji:"🏠",color:"#2f6fa3"};
- own.unshift(item);listings.unshift(item);save("ma-maison-own",own);event.currentTarget.reset();$("publish-dialog").close();typeFilter="";cityFilter="";maxPrice="";query="";$("search").value="";navigate("list");
+ if(!backend.isConfigured()||!backend.session()){showMessage("Connexion requise","Connectez la base de données puis connectez-vous pour publier une annonce.");return}
+ const item={owner_id:backend.session().user.id,title:String(data.get("title")).trim(),type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,tags:["Annonce récente"]};
+ try{
+  await backend.createListing(item);
+  event.currentTarget.reset();$("publish-dialog").close();typeFilter="";cityFilter="";maxPrice="";query="";$("search").value="";await refreshSharedListings();navigate("list");
+ }catch(error){showMessage("Publication impossible",error.message)}
 });
 const typeSelect=$("publish-form").elements.type;typeSelect.innerHTML=TYPES.map(name=>`<option>${escapeHTML(name)}</option>`).join("");
 document.documentElement.dataset.theme=load("ma-maison-theme","light");
+async function refreshSharedListings(){
+ if(!backend.isConfigured())return;
+ try{
+  const shared=await backend.getListings();
+  listings=[...shared.map(item=>({...item,id:String(item.id),emoji:({"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocation":"👥","Magasin":"🏪","Terrain":"🏞️","Bureau":"💼","Chambre meublée":"🛏️"}[item.type]||"🏠")})),...SAMPLE];
+  remoteError="";
+ }catch(error){remoteError=error.message}
+ render();
+}
 render();
+if(backend.isConfigured()){
+ backend.verifyEmailLink().then(refreshSharedListings).catch(error=>{remoteError=error.message;render()});
+}
 </script>
 </body>
 </html>
