@@ -19,4 +19,6 @@ Les propriétaires connectés peuvent modifier les informations d’une annonce 
 
 Les propriétaires peuvent aussi choisir un emplacement approximatif directement sur la carte à Abidjan ou ailleurs en Côte d’Ivoire. Le repère est facultatif; les annonces sans coordonnées restent visibles dans la liste mais n’ont pas de marqueur. Les cartes utilisent OpenStreetMap avec attribution.
 
+Depuis **Compte → Mes annonces**, un propriétaire peut marquer un logement comme loué. Il est alors masqué des annonces publiques et peut être remis en location depuis le même écran.
+
 Les favoris restent sur l’appareil. Les annonces créées avant la connexion à Supabase ne sont pas transférées automatiquement; elles doivent être republiées.

@@ -14,6 +14,7 @@ create table if not exists public.listings (
   phone text not null check (phone ~ '^[0-9]{10,15}$'),
   latitude double precision,
   longitude double precision,
+  is_available boolean not null default true,
   tags text[] not null default array['Annonce récente']::text[],
   media jsonb not null default '[]'::jsonb check (jsonb_typeof(media) = 'array'),
   created_at timestamptz not null default now()
@@ -24,6 +25,8 @@ alter table public.listings
 alter table public.listings
   add column if not exists latitude double precision,
   add column if not exists longitude double precision;
+alter table public.listings
+  add column if not exists is_available boolean not null default true;
 do $$
 begin
   if not exists (

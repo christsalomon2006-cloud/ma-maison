@@ -194,6 +194,22 @@ document.addEventListener("click",async event=>{
   if(removed){existingMedia.splice(index,1);removedMedia.push(removed);renderExistingMedia()}
   return;
  }
+ if(target.dataset.availability){
+  const id=String(target.dataset.availability),nextAvailability=target.dataset.nextAvailability==="true";
+  const item=listings.find(entry=>String(entry.id)===id);
+  if(!item||!backend.session()){showMessage("Modification impossible","Connecte-toi au compte propriétaire et réessaie.");return}
+  target.disabled=true;
+  try{
+   await backend.updateListing(id,{is_available:nextAvailability});
+   item.is_available=nextAvailability;
+   const row=target.closest(".account-row"),label=row?.querySelector("span");
+   if(label)label.innerHTML=`${escapeHTML(item.title)} — ${money(item.price)}${nextAvailability?"":" · Loué"}`;
+   target.dataset.nextAvailability=String(!nextAvailability);
+   target.textContent=nextAvailability?"Marquer loué":"Remettre en location";
+   target.disabled=false;
+  }catch(error){target.disabled=false;showMessage("Statut non modifié",error.message)}
+  return;
+ }
  if(target.dataset.editListing){
   const item=listings.find(entry=>String(entry.id)===String(target.dataset.editListing));
   if(item)openListingEditor(item);else showMessage("Annonce introuvable","Actualise la liste des annonces et réessaie.");
@@ -234,7 +250,7 @@ document.addEventListener("click",async event=>{
    try{
     const items=backend.isConfigured()&&backend.session()?await backend.getMyListings():own;
     listings=[...items,...listings.filter(listing=>!items.some(item=>String(item.id)===String(listing.id)))];
-    $("message-content").innerHTML=`<h2>Mes annonces</h2>${items.length?items.map(item=>`<div class="account-row"><span>${escapeHTML(item.title)} — ${money(item.price)}</span><button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button><button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></div>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
+    $("message-content").innerHTML=`<h2>Mes annonces</h2>${items.length?items.map(item=>`<div class="account-row"><span>${escapeHTML(item.title)} — ${money(item.price)}${item.is_available===false?' · Loué':''}</span><button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available===false}">${item.is_available===false?"Remettre en location":"Marquer loué"}</button><button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button><button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></div>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
    }catch(error){showMessage("Annonces indisponibles",error.message)}
    break;
   case"received-visits":

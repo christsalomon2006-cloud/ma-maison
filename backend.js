@@ -139,7 +139,7 @@
         storeSession(null);
       }
     },
-    getListings: () => send("/rest/v1/listings?select=*&order=created_at.desc"),
+    getListings: () => send("/rest/v1/listings?select=*&is_available=eq.true&order=created_at.desc"),
     getMyListings: () => send(`/rest/v1/listings?select=*&owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`),
     createListing: listing => send("/rest/v1/listings", {
       method: "POST", headers: { Prefer: "return=representation" }, body: listing
