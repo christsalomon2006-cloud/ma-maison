@@ -73,21 +73,6 @@ dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;padding:0;border:0;bo
 "use strict";
 const SUPPORT_WA="2250574531962";
 const TYPES=["Appartement","Maison","Studio","Colocation","Magasin","Terrain","Bureau","Chambre meublée"];
-const SAMPLE=[
- {id:1,title:"Appartement lumineux avec balcon",type:"Appartement",city:"Abidjan",district:"Cocody Riviera",price:250000,area:62,rooms:3,tags:["Balcon","Gardien","Climatisé"],emoji:"🏢"},
- {id:2,title:"Studio rénové proche du carrefour",type:"Studio",city:"Abidjan",district:"Marcory Zone 4",price:90000,area:20,rooms:1,tags:["Rénové","Eau chaude"],emoji:"🛋️"},
- {id:3,title:"Villa familiale avec jardin",type:"Maison",city:"Abidjan",district:"Bingerville",price:600000,area:110,rooms:5,tags:["Jardin","Garage","Calme"],emoji:"🏡"},
- {id:4,title:"Chambre en colocation à 3",type:"Colocation",city:"Abidjan",district:"Yopougon Niangon",price:45000,area:14,rooms:1,tags:["Charges incluses","Wi-Fi"],emoji:"👥"},
- {id:5,title:"F2 traversant au 2e étage",type:"Appartement",city:"Bouaké",district:"Commerce",price:85000,area:48,rooms:2,tags:["Traversant","Carrelé"],emoji:"🏢"},
- {id:6,title:"Studio meublé étudiant",type:"Studio",city:"Yamoussoukro",district:"Habitat",price:70000,area:22,rooms:1,tags:["Meublé","Wi-Fi"],emoji:"🛋️"},
- {id:7,title:"Maison de ville avec terrasse",type:"Maison",city:"San-Pédro",district:"Bardot",price:200000,area:95,rooms:4,tags:["Terrasse","Cour"],emoji:"🏡"},
- {id:8,title:"Grand F4 proche du Plateau",type:"Appartement",city:"Abidjan",district:"Plateau",price:450000,area:84,rooms:4,tags:["Gardien","Parking"],emoji:"🏢"},
- {id:9,title:"Magasin avec vitrine sur rue passante",type:"Magasin",city:"Abidjan",district:"Adjamé",price:180000,area:35,rooms:1,tags:["Vitrine","Rez-de-chaussée"],emoji:"🏪"},
- {id:10,title:"Terrain clôturé de 500 m²",type:"Terrain",city:"Abidjan",district:"Bingerville",price:150000,area:500,rooms:0,tags:["Clôturé","Route bitumée"],emoji:"🏞️"},
- {id:11,title:"Bureau climatisé dans immeuble",type:"Bureau",city:"Abidjan",district:"Plateau",price:350000,area:40,rooms:2,tags:["Climatisé","Ascenseur"],emoji:"💼"},
- {id:12,title:"Chambre meublée avec salle de bain",type:"Chambre meublée",city:"Abidjan",district:"Cocody Angré",price:75000,area:16,rooms:1,tags:["Meublée","Salle de bain"],emoji:"🛏️"}
-];
-SAMPLE.forEach(item=>item.demo=true);
 const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const money=value=>new Intl.NumberFormat("fr-FR").format(value)+" FCFA";
@@ -95,7 +80,7 @@ function load(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)
 let own=load("ma-maison-own",[]),favorites=load("ma-maison-favorites",[]),profile=load("ma-maison-profile",{name:"",phone:"",avatar_url:""});
 if(!Array.isArray(own))own=[];if(!Array.isArray(favorites))favorites=[];favorites=favorites.map(String);
 const backend=window.MaMaisonBackend;
-let listings=[...own,...SAMPLE],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
+let listings=backend.isConfigured()?[]:[...own],tab="home",query="",typeFilter="",cityFilter="",maxPrice="",sort="price",remoteError="",pendingPublish=false;
 const MAX_PHOTOS=5,MAX_PHOTO_BYTES=10*1024*1024,MAX_VIDEO_BYTES=100*1024*1024;
 let previewUrls=[],editingListing=null,existingMedia=[],removedMedia=[],listingMap=null,listingMarker=null,resultsMap=null;
 let installPrompt=null;
@@ -104,7 +89,7 @@ function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTM
 function safeMediaUrl(entry){try{const url=new URL(entry.url);return url.protocol==="https:"?url.href:""}catch{return""}}
 function hasCoordinates(item){return Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude))&&Number(item.latitude)>=4.2&&Number(item.latitude)<=10.8&&Number(item.longitude)>=-8.7&&Number(item.longitude)<=-2.4}
 function safeProfileUrl(url){try{const parsed=new URL(url||"");return parsed.protocol==="https:"?parsed.href:""}catch{return""}}
-function card(item){const isFav=favorites.includes(String(item.id)),cover=(item.media||[]).find(entry=>entry.type==="image"&&safeMediaUrl(entry));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}">${cover?`<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`:`<span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span>`}<button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${item.demo?'<span>Exemple — annonce fictive</span>':""}${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
+function card(item){const isFav=favorites.includes(String(item.id)),cover=(item.media||[]).find(entry=>entry.type==="image"&&safeMediaUrl(entry));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}">${cover?`<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`:`<span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span>`}<button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
 function filtered(){const q=query.trim().toLocaleLowerCase("fr");return listings.filter(item=>(!q||`${item.title} ${item.type} ${item.city} ${item.district}`.toLocaleLowerCase("fr").includes(q))&&(!typeFilter||item.type===typeFilter)&&(!cityFilter||item.city===cityFilter)&&(!maxPrice||item.price<=Number(maxPrice))).sort((a,b)=>sort==="price"?a.price-b.price:sort==="price-desc"?b.price-a.price:b.area-a.area)}
 function render(){
  if(resultsMap){resultsMap.remove();resultsMap=null}
@@ -112,7 +97,7 @@ function render(){
  const view=$("view");let html="";
  if(tab==="home"){
   const cheapest=[...listings].sort((a,b)=>a.price-b.price).slice(0,4);
-  html=`<section class="hero"><h1>Trouvez votre chez-vous en Côte d’Ivoire</h1><p>Appartements, maisons, studios et bien plus.</p><div class="hero-actions"><button class="btn" data-tab="list">Découvrir les logements</button><button class="btn" data-tab="map">Voir la carte</button></div></section>${backend.isConfigured()?"":`<p class="empty">Les annonces affichées sont des exemples. La base de données doit être reliée avant de publier des annonces partagées.</p>`}
+  html=`<section class="hero"><h1>Trouvez votre chez-vous en Côte d’Ivoire</h1><p>Appartements, maisons, studios et bien plus.</p><div class="hero-actions"><button class="btn" data-tab="list">Découvrir les logements</button><button class="btn" data-tab="map">Voir la carte</button></div></section>${backend.isConfigured()&&listings.length===0?`<p class="empty">Aucune annonce publiée pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>`:""}
   <h2>Explorer par catégorie</h2><div class="horizontal">${TYPES.map((name,index)=>`<button class="tile" data-filter-type="${escapeHTML(name)}"><b aria-hidden="true">${["🏢","🏡","🛋️","👥","🏪","🏞️","💼","🛏️"][index]}</b>${escapeHTML(name)}</button>`).join("")}</div>
   <h2>Petits loyers</h2><div class="horizontal">${cheapest.map(card).join("")}</div><h2>Nouveautés</h2><div class="grid">${listings.slice(0,6).map(card).join("")}</div>`;
  }else if(tab==="list"){
@@ -131,7 +116,7 @@ function render(){
   const session=backend.session();
   const installed=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
   const accountStatus=!backend.isConfigured()
-   ?`<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces visibles sont des exemples.</p>`
+   ?`<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces ne peuvent pas être chargées.</p>`
    :session
     ?`<p class="muted">Connecté avec ${escapeHTML(session.user?.email||"votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>`
     :`<p class="muted">Connectez-vous pour publier une annonce ou demander une visite.</p><button class="btn" data-action="auth">Se connecter ou créer un compte</button>`;
@@ -181,9 +166,8 @@ function initLocationPicker(item=null){
 function openListing(id){
  const item=listings.find(entry=>String(entry.id)===String(id));if(!item)return;
  const accountRequired=backend.isConfigured();
- $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p>${item.demo?'<p class="empty">Annonce fictive de démonstration : aucun logement ni propriétaire réel.</p>':""}${item.media?.length?`<div class="media-gallery">${item.media.map(entry=>{const url=safeMediaUrl(entry);if(!url)return"";return entry.type==="video"?`<video src="${escapeHTML(url)}" controls preload="metadata" aria-label="Vidéo de ${escapeHTML(item.title)}"></video>`:`<img src="${escapeHTML(url)}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`}).join("")}</div>`:""}<div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div>${item.demo?"":`<a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a>`}<button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button>${item.demo?"":`<form id="visit-form"><h3>Demander une visite</h3><p class="muted">${accountRequired?"Connectez-vous pour transmettre la demande au propriétaire.":"La demande reste enregistrée uniquement sur cet appareil."}</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`}`;
+ $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p>${item.media?.length?`<div class="media-gallery">${item.media.map(entry=>{const url=safeMediaUrl(entry);if(!url)return"";return entry.type==="video"?`<video src="${escapeHTML(url)}" controls preload="metadata" aria-label="Vidéo de ${escapeHTML(item.title)}"></video>`:`<img src="${escapeHTML(url)}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`}).join("")}</div>`:""}<div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a><button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button><form id="visit-form"><h3>Demander une visite</h3><p class="muted">${accountRequired?"Connectez-vous pour transmettre la demande au propriétaire.":"La demande reste enregistrée uniquement sur cet appareil."}</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`;
  $("detail-dialog").showModal();
- if(item.demo)return;
  $("visit-form").addEventListener("submit",async event=>{
   event.preventDefault();const form=new FormData(event.currentTarget);
   if(backend.isConfigured()&&!backend.session()){$("auth-dialog").showModal();return}
@@ -299,7 +283,7 @@ document.addEventListener("click",async event=>{
     $("message-content").innerHTML=`<h2>Demandes reçues</h2>${visits.length?visits.map(visit=>`<div class="success"><b>${escapeHTML(visit.listing.title)}</b><br>${escapeHTML(visit.name)} — ${escapeHTML(visit.email)}<br>Visite souhaitée le ${escapeHTML(visit.visit_date)}</div>`).join(""):"<p>Aucune demande pour vos annonces.</p>"}<button class="ghost" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
    }catch(error){showMessage("Demandes indisponibles",error.message)}
    break;
-  case"erase":if(window.confirm("Effacer vos annonces, favoris, profil et demandes de visite de cet appareil ?")){["ma-maison-own","ma-maison-favorites","ma-maison-profile","ma-maison-visits"].forEach(key=>localStorage.removeItem(key));own=[];favorites=[];profile={name:"",phone:"",avatar_url:""};listings=[...SAMPLE];render()}break;
+  case"erase":if(window.confirm("Effacer vos annonces locales, favoris, profil et demandes de visite de cet appareil ?")){["ma-maison-own","ma-maison-favorites","ma-maison-profile","ma-maison-visits"].forEach(key=>localStorage.removeItem(key));own=[];favorites=[];profile={name:"",phone:"",avatar_url:""};if(backend.isConfigured())refreshSharedListings();else{listings=[];render()} }break;
   case"theme":{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("ma-maison-theme",dark?"dark":"light");break}
   case"share":{const item=listings.find(entry=>String(entry.id)===String(target.dataset.id));if(item&&navigator.share)navigator.share({title:item.title,text:`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`}).catch(()=>{});else if(item)showMessage("Partager l’annonce",`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`);break}
  }
@@ -405,7 +389,7 @@ async function refreshSharedListings(){
  if(!backend.isConfigured())return;
  try{
   const shared=await backend.getListings();
-  listings=[...shared.map(item=>({...item,id:String(item.id),emoji:({"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocation":"👥","Magasin":"🏪","Terrain":"🏞️","Bureau":"💼","Chambre meublée":"🛏️"}[item.type]||"🏠")})),...SAMPLE];
+  listings=[...shared.map(item=>({...item,id:String(item.id),emoji:({"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocation":"👥","Magasin":"🏪","Terrain":"🏞️","Bureau":"💼","Chambre meublée":"🛏️"}[item.type]||"🏠")}))];
   remoteError="";
  }catch(error){remoteError=error.message}
  render();

@@ -17,7 +17,7 @@ Le site est une application Web progressive (PWA). Sur Android, ouvre le site av
 3. Dans Supabase → Authentication → URL Configuration, définissez le site et l’URL de redirection sur `https://christsalomon2006-cloud.github.io/ma-maison/`.
 4. Publiez le changement de `config.js`. Les visiteurs pourront consulter les annonces; la connexion sera nécessaire pour publier et demander une visite.
 
-Les politiques RLS du schéma rendent la lecture des annonces et de leurs médias publique et limitent la publication, la modification et la suppression au propriétaire connecté. Les demandes de visite ne sont visibles que par leur demandeur et le propriétaire de l’annonce. Chaque annonce accepte jusqu’à 5 photos JPG/PNG/WebP (10 Mo chacune) et 1 vidéo MP4/WebM/MOV (100 Mo). Les annonces fictives intégrées sont signalées comme exemples et n’acceptent aucun contact.
+Les politiques RLS du schéma rendent la lecture des annonces et de leurs médias publique et limitent la publication, la modification et la suppression au propriétaire connecté. Les demandes de visite ne sont visibles que par leur demandeur et le propriétaire de l’annonce. Chaque annonce accepte jusqu’à 5 photos JPG/PNG/WebP (10 Mo chacune) et 1 vidéo MP4/WebM/MOV (100 Mo). L’accueil affiche uniquement les annonces réelles enregistrées dans Supabase.
 
 Les propriétaires connectés peuvent modifier les informations d’une annonce depuis **Compte → Mes annonces**. Les médias existants sont conservés par défaut; ils peuvent être retirés ou remplacés lors de l’enregistrement.
 
