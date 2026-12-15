@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f8a6a">
-<title>Ma maison — Trouvez votre logement</title>
+<meta name="robots" content="index, follow">
+<title>Ma maison — Location de logements, studios et appartements en Côte d’Ivoire</title>
+<meta name="description" content="Trouvez ou publiez facilement un logement en Côte d’Ivoire : appartements, maisons, studios, colocations et chambres meublées. Recherche par quartier, ville et budget.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_CI">
+<meta property="og:site_name" content="Ma maison">
+<meta property="og:title" content="Ma maison — Trouvez votre logement en Côte d’Ivoire">
+<meta property="og:description" content="Découvrez des logements disponibles et publiez vos annonces avec photos, vidéos et carte interactive.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-512.png">
@@ -416,3 +423,9 @@ if(backend.isConfigured()){
 </script>
 </body>
 </html>
+```[cite: 1, 2, 6, 7, 9]
+
+### Prochaines étapes conseillées après mise en ligne
+* **Mettre à jour la version du cache (`service-worker.js`) :** Tu peux passer `CACHE_NAME` de `ma-maison-shell-v1` à `ma-maison-shell-v2` afin que les navigateurs récupèrent bien la nouvelle version de `index.html`[cite: 6, 9].
+* **Vérifier l'URL dans Supabase :** Si tu publies sur une nouvelle URL (par exemple Vercel ou une organisation GitHub), ajoute cette URL dans **Supabase → Authentication → URL Configuration**[cite: 3, 8].
+* **Indexer sur Google :** Ajoute l'URL finale de ton site dans [Google Search Console](https://search.google.com/search-console?hl=fr) et demande l'indexation de la page d'accueil.
