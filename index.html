@@ -265,12 +265,23 @@ dialog::backdrop{background:#102023a8}
     <label>Mot de passe<input required type="password" name="password" minlength="8" autocomplete="current-password"></label>
     <button class="btn" type="submit" name="mode" value="signin">Se connecter</button>
     <button class="ghost" type="submit" name="mode" value="signup">Créer un compte</button>
+    <button class="ghost" type="button" data-action="forgot-password">Mot de passe oublié ?</button>
+  </form>
+</dialog>
+<dialog id="password-dialog">
+  <form id="password-form" class="dialog-body">
+    <button class="ghost close" type="button" data-action="close-password">Fermer</button>
+    <h2>Nouveau mot de passe</h2>
+    <p class="muted">Choisissez votre nouveau mot de passe (8 caractères minimum).</p>
+    <label>Nouveau mot de passe<input required type="password" name="password" minlength="8" autocomplete="new-password"></label>
+    <label>Confirmer le mot de passe<input required type="password" name="confirm" minlength="8" autocomplete="new-password"></label>
+    <button class="btn" type="submit">Enregistrer le mot de passe</button>
   </form>
 </dialog>
 <dialog id="detail-dialog"><div id="detail-content" class="dialog-body"></div></dialog>
 <dialog id="message-dialog"><div id="message-content" class="dialog-body"></div></dialog>
 <script src="config.js"></script>
-<script src="backend.js?v=4"></script>
+<script src="backend.js?v=5"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 "use strict";
@@ -1084,7 +1095,7 @@ function render() {
     const accountStatus = !hasBackend()
       ? `<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces ne peuvent pas être chargées.</p>`
       : session
-        ? `<p class="muted">Connecté avec ${escapeHTML(session.user?.email || "votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>${isAdmin ? `<button class="account-row" data-action="open-admin"><span>Espace Admin (modération)</span><em>Admin</em>›</button>` : ""}`
+        ? `<p class="muted">Connecté avec ${escapeHTML(session.user?.email || "votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button><button class="account-row" data-action="change-password"><span>Changer mon mot de passe</span>›</button>${isAdmin ? `<button class="account-row" data-action="open-admin"><span>Espace Admin (modération)</span><em>Admin</em>›</button>` : ""}`
         : `<p class="muted">Connectez-vous pour publier une annonce ou demander une visite.</p><button class="btn" data-action="auth">Se connecter ou créer un compte</button>`;
     const avatar = safeProfileUrl(profile.avatar_url);
     const avatarHTML = avatar
@@ -1319,15 +1330,8 @@ document.addEventListener("click", async event => {
     navigate("list");
     return;
   }
-  if (target.dataset.adminFilter !== undefined) {
-    adminFilter = target.dataset.adminFilter;
-    render();
-    return;
-  }
-  if (target.dataset.adminOpen !== undefined) {
-    openListing(target.dataset.adminOpen, adminListings);
-    return;
-  }
+  if (target.dataset.adminFilter !== undefined) { adminFilter = target.dataset.adminFilter; render(); return; }
+  if (target.dataset.adminOpen !== undefined) { openListing(target.dataset.adminOpen, adminListings); return; }
   if (target.dataset.adminRenew !== undefined) {
     const id = String(target.dataset.adminRenew);
     target.disabled = true;
@@ -1338,10 +1342,7 @@ document.addEventListener("click", async event => {
       if (found) { found.updated_at = nowIso; found.is_available = true; }
       await refreshSharedListings();
       render();
-    } catch (error) {
-      target.disabled = false;
-      showMessage("Action impossible", error.message);
-    }
+    } catch (error) { target.disabled = false; showMessage("Action impossible", error.message); }
     return;
   }
   if (target.dataset.adminToggle !== undefined) {
@@ -1354,10 +1355,7 @@ document.addEventListener("click", async event => {
       if (found) found.is_available = nextVal;
       await refreshSharedListings();
       render();
-    } catch (error) {
-      target.disabled = false;
-      showMessage("Action impossible", error.message);
-    }
+    } catch (error) { target.disabled = false; showMessage("Action impossible", error.message); }
     return;
   }
   if (target.dataset.adminDelete !== undefined) {
@@ -1373,10 +1371,7 @@ document.addEventListener("click", async event => {
       adminListings = adminListings.filter(i => String(i.id) !== id);
       listings = listings.filter(i => String(i.id) !== id);
       render();
-    } catch (error) {
-      target.disabled = false;
-      showMessage("Suppression impossible", error.message);
-    }
+    } catch (error) { target.disabled = false; showMessage("Suppression impossible", error.message); }
     return;
   }
   if (target.dataset.adminDeleteRequest !== undefined) {
@@ -1386,9 +1381,7 @@ document.addEventListener("click", async event => {
       await backend.adminDeleteRequest(id);
       requests = requests.filter(r => String(r.id) !== id);
       render();
-    } catch (error) {
-      showMessage("Suppression impossible", error.message);
-    }
+    } catch (error) { showMessage("Suppression impossible", error.message); }
     return;
   }
   if (target.dataset.toggleEquip !== undefined) {
@@ -1555,12 +1548,43 @@ document.addEventListener("click", async event => {
   }
 
   switch (target.dataset.action) {
+    case "forgot-password": {
+      const emailInput = $("auth-form").elements.email;
+      const email = String(emailInput.value || "").trim();
+      if (!email || !emailInput.checkValidity()) {
+        emailInput.focus();
+        showMessage("E-mail requis", "Saisissez d’abord votre adresse e-mail dans la fenêtre de connexion, puis appuyez sur « Mot de passe oublié ? ».");
+        break;
+      }
+      if (!hasBackend() || typeof backend.resetPasswordForEmail !== "function") {
+        showMessage("Fonction indisponible", "La base de données n’est pas configurée.");
+        break;
+      }
+      target.disabled = true;
+      try {
+        await backend.resetPasswordForEmail(email);
+        $("auth-dialog").close();
+        pendingPublish = false;
+        pendingRequest = false;
+        showMessage("E-mail envoyé", `Si un compte existe pour ${email}, un lien de réinitialisation vient d’être envoyé. Vérifiez votre boîte mail (et les spams).`);
+      } catch (error) {
+        showMessage("Envoi impossible", error.message);
+      } finally {
+        target.disabled = false;
+      }
+      break;
+    }
+    case "change-password":
+      if (!currentSession()) { $("auth-dialog").showModal(); break; }
+      $("password-form").reset();
+      $("password-dialog").showModal();
+      break;
+    case "close-password":
+      $("password-dialog").close();
+      break;
     case "open-admin":
-      tab = "admin";
-      adminFilter = "all";
-      adminQuery = "";
-      render();
-      loadAdminData();
+      tab = "admin"; adminFilter = "all"; adminQuery = "";
+      render(); loadAdminData();
       break;
     case "toggle-direct":
       directOnly = !directOnly; render(); break;
@@ -2074,6 +2098,34 @@ $("auth-form").addEventListener("submit", async event => {
   }
 });
 
+$("password-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const password = String(data.get("password") || "");
+  const confirm = String(data.get("confirm") || "");
+  if (password.length < 8) {
+    showMessage("Mot de passe trop court", "Le mot de passe doit contenir au moins 8 caractères.");
+    return;
+  }
+  if (password !== confirm) {
+    showMessage("Confirmation différente", "Les deux mots de passe ne correspondent pas.");
+    return;
+  }
+  const btn = form.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    await backend.updatePassword(password);
+    form.reset();
+    $("password-dialog").close();
+    showMessage("Mot de passe mis à jour", "Votre nouveau mot de passe a bien été enregistré.");
+  } catch (error) {
+    showMessage("Modification impossible", error.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 $("request-form").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -2328,7 +2380,15 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 if (hasBackend()) {
   if (typeof backend.verifyEmailLink === "function") {
     backend.verifyEmailLink()
-      .then(async () => { await refreshAdminStatus(); await refreshRemoteProfile(); await refreshSharedListings(); })
+      .then(async result => {
+        await refreshAdminStatus();
+        await refreshRemoteProfile();
+        await refreshSharedListings();
+        if (result === "recovery") {
+          $("password-form").reset();
+          $("password-dialog").showModal();
+        }
+      })
       .catch(error => { isLoadingListings = false; remoteError = error?.message || "Erreur de vérification"; render(); });
   } else {
     refreshAdminStatus();
