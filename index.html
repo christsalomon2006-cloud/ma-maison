@@ -49,11 +49,13 @@ h2{font-size:21px;line-height:1.2;margin:20px 0 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;margin:12px 0}
 .card{border:1px solid var(--line);border-radius:17px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
 .horizontal .card{flex:0 0 260px;max-width:260px}
-.art{height:132px;max-height:132px;position:relative;overflow:hidden;background:linear-gradient(145deg,var(--tone,#0f8a6a) 0%,#dcebe6 100%);display:grid;place-items:center;font-size:68px}
+.art{height:132px;max-height:132px;position:relative;overflow:hidden;background:linear-gradient(145deg,var(--tone,#0f8a6a) 0%,#dcebe6 100%);display:grid;place-items:center;font-size:68px;border-radius:12px}
+.card .art{border-radius:0}
 .horizontal .art{height:130px;max-height:130px}
-.art:after{content:"";position:absolute;inset:auto 0 0;height:25%;background:#10231f20}
+.art:after{content:"";position:absolute;inset:auto 0 0;height:25%;background:#10231f20;pointer-events:none}
 .fav{position:absolute;z-index:1;right:9px;top:9px;border:0;border-radius:50%;width:38px;height:38px;background:var(--bg);font-size:21px}
 .fav[aria-pressed=true]{color:var(--red)}
+.badge-rented{position:absolute;z-index:1;left:9px;top:9px;background:var(--red);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
 .body{padding:12px;display:grid;gap:5px;flex:1}
 .price{font-size:20px;font-weight:800;color:var(--brand)}
 .price small{font-size:13px;font-weight:400;color:var(--muted)}
@@ -76,9 +78,16 @@ dialog::backdrop{background:#102023a8}
 .dialog-body input,.dialog-body select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
 .close{justify-self:end}
 .success{padding:14px;border-radius:12px;background:var(--brand-soft)}
+.caution-box{padding:10px 12px;border-radius:10px;background:var(--surface);font-size:14px;border-left:3px solid var(--accent)}
+.contact-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.preset-row button{padding:5px 9px;font-size:12px;border-radius:99px}
 .account-row{display:flex;align-items:center;gap:12px;width:100%;padding:15px 2px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}
 .account-row span{flex:1}
 .account-row em{font-size:12px;font-style:normal;background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px}
+.account-listing{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.listing-actions{display:flex;flex-wrap:wrap;gap:6px}
+.listing-actions button{padding:7px 10px;font-size:13px}
 .media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
 .media-preview img,.media-preview video{width:100%;height:90px;object-fit:cover;border-radius:10px;background:var(--surface)}
 .media-item{position:relative}
@@ -130,10 +139,27 @@ dialog::backdrop{background:#102023a8}
       <input type="hidden" name="latitude">
       <input type="hidden" name="longitude">
     </div>
-    <label>Loyer mensuel (FCFA)<input required type="number" name="price" min="1000" step="1000"></label>
+    <label>Type de tarif
+      <select name="rate_period">
+        <option value="month">Par mois (location classique)</option>
+        <option value="day">Par jour (meublé / résidence)</option>
+      </select>
+    </label>
+    <label><span id="price-label-text">Loyer mensuel (FCFA)</span><input required type="number" name="price" min="500" step="100" placeholder="Ex. 150000"></label>
+    <div>
+      <label>Caution / conditions d’entrée <small class="muted">Facultatif</small>
+        <input name="caution" maxlength="45" placeholder="Ex. 2 mois + 2 mois d’avance">
+      </label>
+      <div class="preset-row">
+        <button class="ghost" type="button" data-caution-preset="Sans caution">Sans caution</button>
+        <button class="ghost" type="button" data-caution-preset="1 mois + 1 mois">1 + 1 mois</button>
+        <button class="ghost" type="button" data-caution-preset="2 mois + 2 mois">2 + 2 mois</button>
+        <button class="ghost" type="button" data-caution-preset="3 mois + 2 mois">3 + 2 mois</button>
+      </div>
+    </div>
     <label>Surface (m²)<input required type="number" name="area" min="5" max="100000"></label>
     <label>Nombre de pièces<input required type="number" name="rooms" min="0" max="30" value="1"></label>
-    <label>WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
+    <label>Téléphone / WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
     <label>Photos (5 maximum)<input id="listing-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">JPG, PNG ou WebP · 10 Mo maximum par photo</small></label>
     <div id="photo-preview" class="media-preview" aria-live="polite"></div>
     <label>Vidéo (1 maximum)<input id="listing-video" type="file" accept="video/mp4,video/webm,video/quicktime"><small class="muted">MP4, WebM ou MOV · 100 Mo maximum</small></label>
@@ -172,6 +198,48 @@ const EMOJIS = {"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocat
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const money = value => new Intl.NumberFormat("fr-FR").format(Number(value) || 0) + " FCFA";
+
+function getRatePeriod(item) {
+  const tags = Array.isArray(item?.tags) ? item.tags : [];
+  if (item?.rate_period === "day" || tags.some(tag => /^tarif\s*\/\s*jour$/i.test(tag) || /^par\s+jour$/i.test(tag))) {
+    return "day";
+  }
+  return "month";
+}
+
+function getRateUnit(item) {
+  return getRatePeriod(item) === "day" ? "/jour" : "/mois";
+}
+
+function getCautionValue(item) {
+  if (item?.caution) return String(item.caution).trim();
+  const tags = Array.isArray(item?.tags) ? item.tags : [];
+  const found = tags.find(tag => /^caution\s*:/i.test(tag) || /^sans\s+caution$/i.test(tag));
+  if (!found) return "";
+  return found.replace(/^caution\s*:\s*/i, "").trim();
+}
+
+function buildListingTags(existingTags, ratePeriod, cautionRaw) {
+  const preserved = (Array.isArray(existingTags) ? existingTags : []).filter(tag =>
+    tag &&
+    !/^tarif\s*\/\s*(jour|mois)$/i.test(tag) &&
+    !/^par\s+(jour|mois)$/i.test(tag) &&
+    !/^caution\s*:/i.test(tag) &&
+    !/^sans\s+caution$/i.test(tag)
+  );
+  if (ratePeriod === "day") preserved.push("Tarif / jour");
+  const caution = String(cautionRaw || "").trim();
+  if (caution) {
+    if (/^sans\s+caution$/i.test(caution)) preserved.push("Sans caution");
+    else if (/^caution/i.test(caution)) preserved.push(caution);
+    else preserved.push(`Caution : ${caution}`);
+  }
+  return preserved.length ? preserved : ["Annonce récente"];
+}
+
+function cleanPhoneDigits(phone) {
+  return String(phone || SUPPORT_WA).replace(/\D/g, "") || SUPPORT_WA;
+}
 
 function buildShareUrl(listingId) {
   const browserBase = (window.location.protocol === "https:" || window.location.protocol === "http:")
@@ -242,11 +310,13 @@ const hasBackend = () => typeof backend.isConfigured === "function" && Boolean(b
 const currentSession = () => typeof backend.session === "function" ? backend.session() : null;
 
 let listings = hasBackend() ? [] : [...own];
+let isLoadingListings = hasBackend();
 let tab = "home";
 let query = "";
 let typeFilter = "";
 let cityFilter = "";
 let maxPrice = "";
+let rateFilter = "";
 let sort = "price";
 let remoteError = "";
 let pendingPublish = false;
@@ -256,7 +326,8 @@ const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
-let previewUrls = [];
+const previewUrlsByField = { "photo-preview": [], "video-preview": [] };
+let profilePreviewUrl = "";
 let editingListing = null;
 let existingMedia = [];
 let removedMedia = [];
@@ -308,15 +379,17 @@ function card(item) {
   const isFav = favorites.includes(String(item.id));
   const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
   const tags = Array.isArray(item.tags) ? item.tags : [];
+  const rentedBadge = item.is_available === false ? `<span class="badge-rented">Loué</span>` : "";
   return `<article class="card">
     <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}">
       ${cover
         ? `<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`
         : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
+      ${rentedBadge}
       <button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav ? "Retirer des" : "Ajouter aux"} favoris">${isFav ? "♥" : "♡"}</button>
     </div>
     <div class="body">
-      <div class="price">${money(item.price)} <small>/mois</small></div>
+      <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
       <h3>${escapeHTML(item.title)}</h3>
       <div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²</div>
       <div class="tags">${tags.map(tag => `<span>${escapeHTML(tag)}</span>`).join("")}</div>
@@ -332,7 +405,8 @@ function filtered() {
       (!q || `${item.title} ${item.type} ${item.city} ${item.district}`.toLocaleLowerCase("fr").includes(q)) &&
       (!typeFilter || item.type === typeFilter) &&
       (!cityFilter || item.city === cityFilter) &&
-      (!maxPrice || Number(item.price) <= Number(maxPrice))
+      (!maxPrice || Number(item.price) <= Number(maxPrice)) &&
+      (!rateFilter || getRatePeriod(item) === rateFilter)
     )
     .sort((a, b) => sort === "price"
       ? Number(a.price) - Number(b.price)
@@ -365,7 +439,8 @@ function render() {
         <button class="btn" data-tab="map">Voir la carte</button>
       </div>
     </section>
-    ${hasBackend() && listings.length === 0 ? `<p class="empty">Aucune annonce publiée pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>` : ""}
+    ${hasBackend() && isLoadingListings ? `<p class="empty" role="status">Chargement des logements…</p>` : ""}
+    ${hasBackend() && !isLoadingListings && listings.length === 0 ? `<p class="empty">Aucune annonce publiée pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>` : ""}
     <h2>Explorer par catégorie</h2>
     <div class="horizontal">${TYPES.map((name, index) => `<button class="tile" data-filter-type="${escapeHTML(name)}"><b aria-hidden="true">${["🏢","🏡","🛋️","👥","🏪","🏞️","💼","🛏️"][index]}</b>${escapeHTML(name)}</button>`).join("")}</div>
     <h2>Petits loyers</h2>
@@ -375,16 +450,18 @@ function render() {
   } else if (tab === "list") {
     const cities = [...new Set(listings.map(item => item.city).filter(Boolean))].sort();
     const items = filtered();
+    const hasActiveFilters = Boolean(typeFilter || cityFilter || maxPrice || rateFilter || query.trim());
     html = `<div class="section-title"><h2>Logements à louer</h2><button class="ghost" data-tab="map">Voir la carte</button></div>
     <div class="chips">${["Tous", ...TYPES].map(name => `<button class="ghost${(name === "Tous" && !typeFilter) || typeFilter === name ? " on" : ""}" data-filter-type="${name === "Tous" ? "" : escapeHTML(name)}">${escapeHTML(name)}</button>`).join("")}</div>
     <div class="filters">
       <select id="city-filter" aria-label="Filtrer par ville"><option value="">Toutes les villes</option>${cities.map(city => `<option value="${escapeHTML(city)}"${cityFilter === city ? " selected" : ""}>${escapeHTML(city)}</option>`).join("")}</select>
-      <input id="price-filter" type="number" min="0" step="10000" value="${escapeHTML(maxPrice)}" placeholder="Budget max" aria-label="Budget maximum en FCFA">
+      <input id="price-filter" type="number" min="0" step="5000" value="${escapeHTML(maxPrice)}" placeholder="Budget max" aria-label="Budget maximum en FCFA">
+      <select id="rate-filter" aria-label="Filtrer par type de tarif"><option value=""${rateFilter === "" ? " selected" : ""}>Tous les tarifs</option><option value="month"${rateFilter === "month" ? " selected" : ""}>Par mois</option><option value="day"${rateFilter === "day" ? " selected" : ""}>Par jour</option></select>
       <select id="sort-filter" aria-label="Trier les annonces"><option value="price"${sort === "price" ? " selected" : ""}>Prix croissant</option><option value="price-desc"${sort === "price-desc" ? " selected" : ""}>Prix décroissant</option><option value="area"${sort === "area" ? " selected" : ""}>Surface</option></select>
     </div>
-    <p class="muted">${items.length} annonce${items.length === 1 ? "" : "s"}</p>
+    <p class="muted">${isLoadingListings ? "Chargement…" : `${items.length} annonce${items.length === 1 ? "" : "s"}`}${hasActiveFilters ? ` · <button class="ghost" type="button" data-action="reset-filters" style="padding:3px 9px;font-size:13px">Réinitialiser</button>` : ""}</p>
     ${remoteError ? `<div class="empty" role="alert">Impossible de charger les annonces partagées : ${escapeHTML(remoteError)}</div>` : ""}
-    ${items.length ? `<div class="grid">${items.map(card).join("")}</div>` : `<div class="empty">Aucun logement ne correspond. Essayez d’élargir votre recherche.</div>`}`;
+    ${!isLoadingListings && items.length ? `<div class="grid">${items.map(card).join("")}</div>` : (!isLoadingListings ? `<div class="empty">Aucun logement ne correspond. Essayez d’élargir votre recherche.${hasActiveFilters ? `<br><br><button class="ghost" type="button" data-action="reset-filters">Tout afficher</button>` : ""}</div>` : "")}`;
   } else if (tab === "map") {
     const withLocation = listings.filter(hasCoordinates);
     html = `<div class="section-title"><h2>Carte des logements</h2><button class="ghost" data-tab="list">Liste</button></div>
@@ -435,7 +512,7 @@ function renderResultsMap() {
   const located = listings.filter(hasCoordinates);
   const markers = located.map(item => {
     const marker = L.marker([Number(item.latitude), Number(item.longitude)]).addTo(resultsMap);
-    marker.bindPopup(`<strong>${escapeHTML(item.title)}</strong><br>${escapeHTML(item.district)}, ${escapeHTML(item.city)}<br>${money(item.price)}<br><button class="btn" type="button" data-open="${escapeHTML(item.id)}">Voir l’annonce</button>`);
+    marker.bindPopup(`<strong>${escapeHTML(item.title)}</strong><br>${escapeHTML(item.district)}, ${escapeHTML(item.city)}<br>${money(item.price)} ${getRateUnit(item)}<br><button class="btn" type="button" data-open="${escapeHTML(item.id)}">Voir l’annonce</button>`);
     return marker;
   });
   if (markers.length) resultsMap.fitBounds(L.featureGroup(markers).getBounds().pad(0.15), { maxZoom: 14 });
@@ -486,6 +563,7 @@ function openListing(id) {
   const item = listings.find(entry => String(entry.id) === String(id));
   if (!item) return;
   const accountRequired = hasBackend();
+  const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
   const mediaGallery = Array.isArray(item.media) && item.media.length
     ? `<div class="media-gallery">${item.media.map(entry => {
         const url = safeMediaUrl(entry);
@@ -496,15 +574,27 @@ function openListing(id) {
       }).join("")}</div>`
     : "";
   const tags = Array.isArray(item.tags) ? item.tags : [];
+  const caution = getCautionValue(item);
+  const phoneDigits = cleanPhoneDigits(item.phone);
 
   $("detail-content").innerHTML = `<button class="ghost close" data-action="close-detail">Fermer</button>
-    <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span></div>
+    <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}">
+      ${cover
+        ? `<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}">`
+        : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
+      ${item.is_available === false ? `<span class="badge-rented">Loué</span>` : ""}
+    </div>
     <h2>${escapeHTML(item.title)}</h2>
-    <div class="price">${money(item.price)} <small>/mois</small></div>
+    <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
     <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²${item.rooms ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
+    ${item.is_available === false ? `<div class="caution-box" role="status"><strong>Statut :</strong> Ce logement est actuellement marqué comme déjà loué.</div>` : ""}
+    ${caution ? `<div class="caution-box"><strong>Caution / conditions :</strong> ${escapeHTML(caution)}</div>` : ""}
     ${mediaGallery}
     <div class="tags">${tags.map(tag => `<span>${escapeHTML(tag)}</span>`).join("")}</div>
-    <a class="btn" href="https://wa.me/${escapeHTML(item.phone || SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a>
+    <div class="contact-actions">
+      <a class="btn" href="https://wa.me/${escapeHTML(phoneDigits)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="ghost" href="tel:+${escapeHTML(phoneDigits)}">Appeler</a>
+    </div>
     <button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button>
     <form id="visit-form">
       <h3>Demander une visite</h3>
@@ -563,7 +653,12 @@ document.addEventListener("click", async event => {
     typeFilter = target.dataset.filterType;
     cityFilter = "";
     maxPrice = "";
+    rateFilter = "";
     navigate("list");
+    return;
+  }
+  if (target.dataset.cautionPreset !== undefined) {
+    $("publish-form").elements.caution.value = target.dataset.cautionPreset;
     return;
   }
   if (target.dataset.favorite) {
@@ -599,12 +694,13 @@ document.addEventListener("click", async event => {
     try {
       await backend.updateListing(id, { is_available: nextAvailability });
       item.is_available = nextAvailability;
-      const row = target.closest(".account-row");
+      const row = target.closest(".account-listing");
       const label = row?.querySelector("span");
-      if (label) label.innerHTML = `${escapeHTML(item.title)} — ${money(item.price)}${nextAvailability ? "" : " · Loué"}`;
+      if (label) label.innerHTML = `${escapeHTML(item.title)} — ${money(item.price)} ${getRateUnit(item)}${nextAvailability ? "" : " · Loué"}`;
       target.dataset.nextAvailability = String(!nextAvailability);
       target.textContent = nextAvailability ? "Marquer loué" : "Remettre en location";
       target.disabled = false;
+      render();
     } catch (error) {
       target.disabled = false;
       showMessage("Statut non modifié", error.message);
@@ -628,7 +724,8 @@ document.addEventListener("click", async event => {
       listings = listings.filter(item => String(item.id) !== id);
       favorites = favorites.filter(value => value !== id);
       save("ma-maison-favorites", favorites);
-      target.parentElement?.remove();
+      target.closest(".account-listing")?.remove();
+      render();
     } catch (error) {
       showMessage("Suppression impossible", error.message);
     }
@@ -636,6 +733,15 @@ document.addEventListener("click", async event => {
   }
 
   switch (target.dataset.action) {
+    case "reset-filters":
+      typeFilter = "";
+      cityFilter = "";
+      maxPrice = "";
+      rateFilter = "";
+      query = "";
+      $("search").value = "";
+      render();
+      break;
     case "publish":
       if (!hasBackend()) {
         showMessage("Base de données à connecter", "Configurez Supabase avant de publier des annonces partagées.");
@@ -729,15 +835,16 @@ document.addEventListener("click", async event => {
           event.target.value = "";
           return;
         }
+        if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl);
+        profilePreviewUrl = URL.createObjectURL(file);
         const preview = $("profile-photo-preview");
-        const url = URL.createObjectURL(file);
         if (preview.tagName === "IMG") {
-          preview.src = url;
+          preview.src = profilePreviewUrl;
         } else {
           preview.replaceWith(Object.assign(document.createElement("img"), {
             id: "profile-photo-preview",
             className: "profile-preview",
-            src: url,
+            src: profilePreviewUrl,
             alt: "Aperçu de la photo de profil"
           }));
         }
@@ -782,7 +889,14 @@ document.addEventListener("click", async event => {
         const items = hasBackend() && currentSession() ? await backend.getMyListings() : own;
         listings = [...items, ...listings.filter(listing => !items.some(item => String(item.id) === String(listing.id)))];
         $("message-content").innerHTML = `<h2>Mes annonces</h2>${items.length
-          ? items.map(item => `<div class="account-row"><span>${escapeHTML(item.title)} — ${money(item.price)}${item.is_available === false ? " · Loué" : ""}</span><button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available === false}">${item.is_available === false ? "Remettre en location" : "Marquer loué"}</button><button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button><button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></div>`).join("")
+          ? items.map(item => `<div class="account-listing">
+              <span><strong>${escapeHTML(item.title)}</strong> — ${money(item.price)} ${getRateUnit(item)}${item.is_available === false ? " · Loué" : ""}</span>
+              <div class="listing-actions">
+                <button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available === false}">${item.is_available === false ? "Remettre en location" : "Marquer loué"}</button>
+                <button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button>
+                <button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button>
+              </div>
+            </div>`).join("")
           : "<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" type="button" data-action="close-message">Fermer</button>`;
         $("message-dialog").showModal();
       } catch (error) {
@@ -823,7 +937,8 @@ document.addEventListener("click", async event => {
       const item = listings.find(entry => String(entry.id) === String(target.dataset.id));
       if (!item) break;
       const shareUrl = buildShareUrl(item.id);
-      const shareText = `${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`;
+      const caution = getCautionValue(item);
+      const shareText = `${item.title} — ${money(item.price)}${getRateUnit(item)}${caution ? ` (${caution})` : ""}, ${item.district}, ${item.city}`;
 
       if (navigator.share && shareUrl) {
         navigator.share({
@@ -846,7 +961,9 @@ document.addEventListener("click", async event => {
 document.addEventListener("change", event => {
   if (event.target.id === "city-filter") { cityFilter = event.target.value; render(); }
   if (event.target.id === "price-filter") { maxPrice = event.target.value; render(); }
+  if (event.target.id === "rate-filter") { rateFilter = event.target.value; render(); }
   if (event.target.id === "sort-filter") { sort = event.target.value; render(); }
+  if (event.target.name === "rate_period") { updatePriceLabel(); }
 });
 
 $("search").addEventListener("input", event => {
@@ -854,14 +971,26 @@ $("search").addEventListener("input", event => {
   navigate("list");
 });
 
+$("message-dialog").addEventListener("close", () => {
+  if (profilePreviewUrl) {
+    URL.revokeObjectURL(profilePreviewUrl);
+    profilePreviewUrl = "";
+  }
+});
+
+function updatePriceLabel() {
+  const ratePeriod = $("publish-form").elements.rate_period.value;
+  $("price-label-text").textContent = ratePeriod === "day" ? "Tarif par jour (FCFA)" : "Loyer mensuel (FCFA)";
+}
+
 function previewFiles(inputId, previewId) {
-  previewUrls.forEach(url => URL.revokeObjectURL(url));
-  previewUrls = [];
+  (previewUrlsByField[previewId] || []).forEach(url => URL.revokeObjectURL(url));
+  previewUrlsByField[previewId] = [];
   const files = Array.from($(inputId).files || []);
   const preview = $(previewId);
   preview.innerHTML = files.map(file => {
     const url = URL.createObjectURL(file);
-    previewUrls.push(url);
+    previewUrlsByField[previewId].push(url);
     const element = file.type.startsWith("video/") ? `<video src="${url}" muted></video>` : `<img src="${url}" alt="">`;
     return `<div class="media-item">${element}<small>${escapeHTML(file.name)}</small></div>`;
   }).join("");
@@ -883,13 +1012,16 @@ function renderExistingMedia() {
 
 function resetPublishEditor() {
   $("publish-form").reset();
-  previewUrls.forEach(url => URL.revokeObjectURL(url));
-  previewUrls = [];
+  Object.keys(previewUrlsByField).forEach(key => {
+    previewUrlsByField[key].forEach(url => URL.revokeObjectURL(url));
+    previewUrlsByField[key] = [];
+  });
   $("photo-preview").innerHTML = "";
   $("video-preview").innerHTML = "";
   $("publish-status").textContent = "";
   $("publish-heading").textContent = "Publier une annonce";
   $("publish-submit").textContent = "Enregistrer l’annonce";
+  updatePriceLabel();
   if (listingMap) {
     listingMap.remove();
     listingMap = null;
@@ -919,6 +1051,9 @@ function openListingEditor(item) {
   for (const name of ["title", "type", "city", "district", "price", "area", "rooms", "phone"]) {
     form.elements[name].value = item[name] ?? "";
   }
+  form.elements.rate_period.value = getRatePeriod(item);
+  form.elements.caution.value = getCautionValue(item);
+  updatePriceLabel();
   $("publish-heading").textContent = "Modifier l’annonce";
   $("publish-submit").textContent = "Enregistrer les modifications";
   $("publish-status").textContent = "";
@@ -976,6 +1111,8 @@ $("publish-form").addEventListener("submit", async event => {
   const rawPhone = String(data.get("phone")).replace(/[^\d+]/g, "").replace(/^00/, "+");
   const digits = rawPhone.replace(/\D/g, "");
   const title = String(data.get("title")).trim();
+  const ratePeriod = String(data.get("rate_period") || "month");
+  const caution = String(data.get("caution") || "").trim();
   const photos = Array.from($("listing-photos").files || []);
   const videos = Array.from($("listing-video").files || []);
   const retainedPhotos = existingMedia.filter(entry => entry.type === "image").length;
@@ -1028,7 +1165,7 @@ $("publish-form").addEventListener("submit", async event => {
     rooms: Number(data.get("rooms")),
     phone: digits,
     ...coordinates,
-    tags: editingListing?.tags || ["Annonce récente"],
+    tags: buildListingTags(editingListing?.tags, ratePeriod, caution),
     media: [...existingMedia]
   };
 
@@ -1056,6 +1193,7 @@ $("publish-form").addEventListener("submit", async event => {
         phone: item.phone,
         latitude: item.latitude,
         longitude: item.longitude,
+        tags: item.tags,
         media: item.media
       });
     } else {
@@ -1088,6 +1226,7 @@ $("publish-form").addEventListener("submit", async event => {
   typeFilter = "";
   cityFilter = "";
   maxPrice = "";
+  rateFilter = "";
   query = "";
   $("search").value = "";
   await refreshSharedListings();
@@ -1113,7 +1252,11 @@ function maybeOpenSharedListing() {
 }
 
 async function refreshSharedListings() {
-  if (!hasBackend() || typeof backend.getListings !== "function") return;
+  if (!hasBackend() || typeof backend.getListings !== "function") {
+    isLoadingListings = false;
+    return;
+  }
+  isLoadingListings = true;
   try {
     const shared = await backend.getListings();
     listings = [...shared.map(item => ({
@@ -1124,6 +1267,8 @@ async function refreshSharedListings() {
     remoteError = "";
   } catch (error) {
     remoteError = error?.message || "Erreur réseau";
+  } finally {
+    isLoadingListings = false;
   }
   render();
   maybeOpenSharedListing();
@@ -1172,6 +1317,7 @@ if (hasBackend() && typeof backend.verifyEmailLink === "function") {
       await refreshSharedListings();
     })
     .catch(error => {
+      isLoadingListings = false;
       remoteError = error?.message || "Erreur de vérification";
       render();
     });
