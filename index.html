@@ -56,6 +56,7 @@ h2{font-size:21px;line-height:1.2;margin:20px 0 12px}
 .fav{position:absolute;z-index:1;right:9px;top:9px;border:0;border-radius:50%;width:38px;height:38px;background:var(--bg);font-size:21px}
 .fav[aria-pressed=true]{color:var(--red)}
 .badge-rented{position:absolute;z-index:1;left:9px;top:9px;background:var(--red);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
+.badge-age{position:absolute;z-index:1;left:9px;bottom:8px;background:#10231fb8;color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px}
 .body{padding:12px;display:grid;gap:5px;flex:1}
 .price{font-size:20px;font-weight:800;color:var(--brand)}
 .price small{font-size:13px;font-weight:400;color:var(--muted)}
@@ -63,6 +64,7 @@ h2{font-size:21px;line-height:1.2;margin:20px 0 12px}
 .muted{color:var(--muted);font-size:14px}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .tags span{font-size:12px;border-radius:99px;background:var(--brand-soft);padding:2px 8px}
+.tags span.tag-direct{background:var(--brand);color:#fff;font-weight:700}
 .btn,.ghost{display:inline-block;text-align:center;text-decoration:none;border:0;border-radius:11px;padding:10px 14px;font-weight:700}
 .btn{background:var(--brand);color:#fff}
 .ghost{background:transparent;border:1px solid var(--line)}
@@ -123,7 +125,7 @@ dialog::backdrop{background:#102023a8}
 <header class="top">
   <label class="search">
     <span aria-hidden="true">⌕</span>
-    <input id="search" type="search" placeholder="Rechercher un quartier, une ville…" aria-label="Rechercher un logement">
+    <input id="search" type="search" placeholder="Rechercher un quartier, une commune, une ville…" aria-label="Rechercher un logement">
   </label>
 </header>
 <main id="view" aria-live="polite"></main>
@@ -137,10 +139,27 @@ dialog::backdrop{background:#102023a8}
 <dialog id="publish-dialog">
   <form id="publish-form" class="dialog-body">
     <h2 id="publish-heading">Publier une annonce</h2>
-    <label>Titre<input required name="title" minlength="4" maxlength="60" placeholder="Ex. Appartement 3 pièces climatisé"><small class="muted">4 à 60 caractères</small></label>
+    <label>Titre<input required name="title" minlength="4" maxlength="60" placeholder="Ex. Studio américain climatisé bord goudron"><small class="muted">4 à 60 caractères</small></label>
     <label>Type<select name="type"></select></label>
-    <label>Ville<input required name="city" maxlength="40" placeholder="Abidjan"></label>
-    <label>Quartier<input required name="district" maxlength="50" placeholder="Cocody Riviera"></label>
+    <label>Publié par
+      <select name="publisher_type">
+        <option value="direct">Direct propriétaire (0 frais d’agence)</option>
+        <option value="agency">Agence / Démarcheur</option>
+      </select>
+    </label>
+    <div>
+      <label>Frais de visite <small class="muted">Facultatif</small>
+        <input name="visit_fee" maxlength="25" placeholder="Ex. Gratuit ou 5 000 FCFA">
+      </label>
+      <div class="preset-row">
+        <button class="ghost" type="button" data-visit-preset="Gratuit">Visite gratuite</button>
+        <button class="ghost" type="button" data-visit-preset="5 000 FCFA">5 000 FCFA</button>
+        <button class="ghost" type="button" data-visit-preset="10 000 FCFA">10 000 FCFA</button>
+      </div>
+    </div>
+    <label>Ville / Commune<input required name="city" list="ci-cities" maxlength="40" placeholder="Ex. Abidjan - Cocody ou Bouaké"></label>
+    <datalist id="ci-cities"></datalist>
+    <label>Quartier / Repère<input required name="district" maxlength="50" placeholder="Ex. Riviera Palmeraie, Angré 8e tranche"></label>
     <div>
       <label>Emplacement approximatif sur la carte <small class="muted">Facultatif. Choisis un point dans le quartier, sans indiquer l’adresse exacte.</small></label>
       <div id="listing-map" class="map" role="application" aria-label="Choisir l’emplacement approximatif de l’annonce"></div>
@@ -160,18 +179,19 @@ dialog::backdrop{background:#102023a8}
     </label>
     <label><span id="price-label-text">Loyer mensuel (FCFA)</span><input required type="number" name="price" min="500" step="100" placeholder="Ex. 150000"></label>
     <div>
-      <label>Caution / conditions d’entrée <small class="muted">Facultatif</small>
+      <label>Caution / avance / agence <small class="muted">Facultatif</small>
         <input name="caution" maxlength="45" placeholder="Ex. 2 mois + 2 mois d’avance">
       </label>
       <div class="preset-row">
         <button class="ghost" type="button" data-caution-preset="Sans caution">Sans caution</button>
         <button class="ghost" type="button" data-caution-preset="1 mois + 1 mois">1 + 1 mois</button>
         <button class="ghost" type="button" data-caution-preset="2 mois + 2 mois">2 + 2 mois</button>
-        <button class="ghost" type="button" data-caution-preset="3 mois + 2 mois">3 + 2 mois</button>
+        <button class="ghost" type="button" data-caution-preset="2 + 2 + 1 mois agence">2 + 2 + 1 agence</button>
       </div>
+      <p id="entry-total-preview" class="caution-box" hidden></p>
     </div>
     <div>
-      <label>Équipements et atouts <small class="muted">Facultatif</small></label>
+      <label>Équipements et critères (Côte d’Ivoire) <small class="muted">Facultatif</small></label>
       <div id="equipment-choices" class="equipment-grid"></div>
     </div>
     <label>Surface (m²)<input required type="number" name="area" min="5" max="100000"></label>
@@ -214,11 +234,39 @@ const PUBLIC_APP_URL = "";
 
 const TYPES = ["Appartement","Maison","Studio","Colocation","Magasin","Terrain","Bureau","Chambre meublée"];
 const EMOJIS = {"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocation":"👥","Magasin":"🏪","Terrain":"🏞️","Bureau":"💼","Chambre meublée":"🛏️"};
-const EQUIPMENT_TAGS = ["Climatisé","Meublé","Wi-Fi","Parking","Gardien","Indépendant","Eau incluse","Compteur perso"];
+const CI_CITIES = [
+  "Abidjan - Cocody","Abidjan - Yopougon","Abidjan - Abobo","Abidjan - Koumassi","Abidjan - Marcory",
+  "Abidjan - Port-Bouët","Abidjan - Treichville","Abidjan - Adjamé","Abidjan - Attécoubé","Abidjan - Plateau",
+  "Abidjan - Bingerville","Abidjan - Songon","Abidjan - Anyama","Grand-Bassam","Assinie",
+  "Bouaké","Yamoussoukro","San-Pédro","Korhogo","Daloa","Man","Gagnoa","Abengourou"
+];
+const EQUIPMENT_TAGS = [
+  "Climatisé","Meublé","Cour commune","Indépendant","Compteur CIE perso",
+  "Compteur SODECI","Château d’eau","Bord du goudron","Wi-Fi","Parking","Gardien"
+];
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const money = value => new Intl.NumberFormat("fr-FR").format(Number(value) || 0) + " FCFA";
+const normalizeText = value => String(value ?? "")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .replace(/[-’']/g, " ")
+  .toLocaleLowerCase("fr");
+
+function formatAge(createdAt) {
+  if (!createdAt) return "";
+  const time = Date.parse(createdAt);
+  if (!Number.isFinite(time)) return "";
+  const diffDays = Math.floor((Date.now() - time) / 86400000);
+  if (diffDays <= 0) return "Publiée aujourd’hui";
+  if (diffDays === 1) return "Publiée hier";
+  if (diffDays < 7) return `Il y a ${diffDays} jours`;
+  const weeks = Math.floor(diffDays / 7);
+  if (weeks < 5) return `Il y a ${weeks} semaine${weeks > 1 ? "s" : ""}`;
+  const months = Math.floor(diffDays / 30);
+  return `Il y a ${Math.max(1, months)} mois`;
+}
 
 function normalizeCIPhone(raw) {
   const cleaned = String(raw || "").replace(/[^\d+]/g, "").replace(/^00/, "+");
@@ -246,6 +294,19 @@ function getRateUnit(item) {
   return getRatePeriod(item) === "day" ? "/jour" : "/mois";
 }
 
+function getPublisherType(item) {
+  const tags = Array.isArray(item?.tags) ? item.tags : [];
+  if (tags.some(tag => /^direct\s+propri[eé]taire/i.test(tag))) return "direct";
+  if (tags.some(tag => /^agence\s*\/\s*d[eé]marcheur$/i.test(tag) || /^d[eé]marcheur/i.test(tag))) return "agency";
+  return "";
+}
+
+function getVisitFee(item) {
+  const tags = Array.isArray(item?.tags) ? item.tags : [];
+  const found = tags.find(tag => /^visite\s*:/i.test(tag));
+  return found ? found.replace(/^visite\s*:\s*/i, "").trim() : "";
+}
+
 function getCautionValue(item) {
   if (item?.caution) return String(item.caution).trim();
   const tags = Array.isArray(item?.tags) ? item.tags : [];
@@ -254,7 +315,20 @@ function getCautionValue(item) {
   return found.replace(/^caution\s*:\s*/i, "").trim();
 }
 
-function buildListingTags(existingTags, ratePeriod, cautionRaw, selectedEquipment) {
+function estimateEntryTotal(price, ratePeriod, cautionRaw) {
+  if (ratePeriod !== "month") return "";
+  const unitPrice = Number(price);
+  const caution = String(cautionRaw || "").trim();
+  if (!Number.isFinite(unitPrice) || unitPrice < 500 || !caution) return "";
+  if (/sans\s+caution/i.test(caution) || /fcfa/i.test(caution) || /\b\d{3,}\b/.test(caution)) return "";
+  const matches = [...caution.matchAll(/\b(\d{1,2})\b/g)].map(m => Number(m[1]));
+  if (!matches.length) return "";
+  const totalMonths = matches.reduce((sum, n) => sum + n, 0);
+  if (totalMonths < 1 || totalMonths > 12) return "";
+  return `${money(unitPrice * totalMonths)} (${totalMonths} mois au total)`;
+}
+
+function buildListingTags(existingTags, ratePeriod, cautionRaw, selectedEquipment, publisherType, visitFeeRaw) {
   const equipmentSet = new Set(EQUIPMENT_TAGS.map(t => t.toLowerCase()));
   const preserved = (Array.isArray(existingTags) ? existingTags : []).filter(tag =>
     tag &&
@@ -263,8 +337,17 @@ function buildListingTags(existingTags, ratePeriod, cautionRaw, selectedEquipmen
     !/^tarif\s*\/\s*(jour|mois)$/i.test(tag) &&
     !/^par\s+(jour|mois)$/i.test(tag) &&
     !/^caution\s*:/i.test(tag) &&
-    !/^sans\s+caution$/i.test(tag)
+    !/^sans\s+caution$/i.test(tag) &&
+    !/^direct\s+propri[eé]taire/i.test(tag) &&
+    !/^agence\s*\/\s*d[eé]marcheur$/i.test(tag) &&
+    !/^visite\s*:/i.test(tag)
   );
+  if (publisherType === "direct") preserved.push("Direct propriétaire");
+  else if (publisherType === "agency") preserved.push("Agence / Démarcheur");
+
+  const visitFee = String(visitFeeRaw || "").trim();
+  if (visitFee) preserved.push(`Visite : ${visitFee}`);
+
   if (ratePeriod === "day") preserved.push("Tarif / jour");
   const caution = String(cautionRaw || "").trim();
   if (caution) {
@@ -294,12 +377,12 @@ function buildShareUrl(listingId) {
 }
 
 function openShareFallback(item, shareText, shareUrl) {
-  const messageWithUrl = shareUrl ? `${shareText}\n${shareUrl}` : shareText;
+  const messageWithUrl = shareUrl ? `${shareText}\n👉 Voir l’annonce : ${shareUrl}` : shareText;
   const waShareHref = `https://wa.me/?text=${encodeURIComponent(messageWithUrl)}`;
 
   $("message-content").innerHTML = `
     <h2>Partager l’annonce</h2>
-    <p class="muted">${escapeHTML(shareText)}</p>
+    <p class="muted" style="white-space:pre-line">${escapeHTML(shareText)}</p>
     ${shareUrl
       ? `<label>Lien vers l’annonce<input id="share-url-input" type="url" readonly value="${escapeHTML(shareUrl)}"></label>
          <button class="btn" type="button" id="copy-share-url">Copier le lien</button>`
@@ -468,29 +551,31 @@ function card(item) {
   const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
   const tags = Array.isArray(item.tags) ? item.tags : [];
   const rentedBadge = item.is_available === false ? `<span class="badge-rented">Loué</span>` : "";
+  const ageText = formatAge(item.created_at);
   return `<article class="card">
     <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}">
       ${cover
         ? `<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`
         : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
       ${rentedBadge}
+      ${ageText ? `<span class="badge-age">${escapeHTML(ageText)}</span>` : ""}
       <button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav ? "Retirer des" : "Ajouter aux"} favoris">${isFav ? "♥" : "♡"}</button>
     </div>
     <div class="body">
       <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
       <h3>${escapeHTML(item.title)}</h3>
       <div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²</div>
-      <div class="tags">${tags.map(tag => `<span>${escapeHTML(tag)}</span>`).join("")}</div>
+      <div class="tags">${tags.map(tag => `<span${/^direct\s+propri/i.test(tag) ? ' class="tag-direct"' : ""}>${escapeHTML(tag)}</span>`).join("")}</div>
       <button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button>
     </div>
   </article>`;
 }
 
 function filtered() {
-  const q = query.trim().toLocaleLowerCase("fr");
+  const q = normalizeText(query.trim());
   return listings
     .filter(item =>
-      (!q || `${item.title} ${item.type} ${item.city} ${item.district} ${(item.tags || []).join(" ")}`.toLocaleLowerCase("fr").includes(q)) &&
+      (!q || normalizeText(`${item.title} ${item.type} ${item.city} ${item.district} ${(item.tags || []).join(" ")}`).includes(q)) &&
       (!typeFilter || item.type === typeFilter) &&
       (!cityFilter || item.city === cityFilter) &&
       (!maxPrice || Number(item.price) <= Number(maxPrice)) &&
@@ -525,18 +610,26 @@ function render() {
 
   if (tab === "home") {
     const cheapest = [...listings].sort((a, b) => Number(a.price) - Number(b.price)).slice(0, 4);
+    const dailyListings = listings.filter(item => getRatePeriod(item) === "day").slice(0, 4);
     html = `<section class="hero">
       <h1>Trouvez votre chez-vous en Côte d’Ivoire</h1>
-      <p>Appartements, maisons, studios et bien plus.</p>
+      <p>Appartements, studios, maisons, cours communes et meublés.</p>
       <div class="hero-actions">
         <button class="btn" data-tab="list">Découvrir les logements</button>
         <button class="btn" data-tab="map">Voir la carte</button>
       </div>
     </section>
+    <div class="chips">
+      <button class="ghost" data-quick-budget="60000">≤ 60 000 FCFA</button>
+      <button class="ghost" data-quick-budget="150000">≤ 150 000 FCFA</button>
+      <button class="ghost" data-quick-budget="350000">≤ 350 000 FCFA</button>
+      <button class="ghost" data-quick-rate="day">Meublés / jour</button>
+    </div>
     ${hasBackend() && isLoadingListings ? `<p class="empty" role="status">Chargement des logements…</p>` : ""}
     ${hasBackend() && !isLoadingListings && listings.length === 0 ? `<p class="empty">Aucune annonce publiée pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>` : ""}
     <h2>Explorer par catégorie</h2>
     <div class="horizontal">${TYPES.map((name, index) => `<button class="tile" data-filter-type="${escapeHTML(name)}"><b aria-hidden="true">${["🏢","🏡","🛋️","👥","🏪","🏞️","💼","🛏️"][index]}</b>${escapeHTML(name)}</button>`).join("")}</div>
+    ${dailyListings.length ? `<h2>Meublés & séjours courts</h2><div class="horizontal">${dailyListings.map(card).join("")}</div>` : ""}
     <h2>Petits loyers</h2>
     <div class="horizontal">${cheapest.map(card).join("")}</div>
     <h2>Nouveautés</h2>
@@ -671,6 +764,10 @@ function openListing(id) {
     : "";
   const tags = Array.isArray(item.tags) ? item.tags : [];
   const caution = getCautionValue(item);
+  const entryTotal = estimateEntryTotal(item.price, getRatePeriod(item), caution);
+  const publisherType = getPublisherType(item);
+  const visitFee = getVisitFee(item);
+  const ageText = formatAge(item.created_at);
   const phoneDigits = cleanPhoneDigits(item.phone);
   const mapsHref = hasCoordinates(item)
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.latitude},${item.longitude}`)}`
@@ -683,21 +780,26 @@ function openListing(id) {
         ? `<img class="detail-cover-img" src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}">`
         : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
       ${item.is_available === false ? `<span class="badge-rented">Loué</span>` : ""}
+      ${ageText ? `<span class="badge-age">${escapeHTML(ageText)}</span>` : ""}
     </div>
     <h2>${escapeHTML(item.title)}</h2>
     <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
     <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²${item.rooms ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
     ${item.is_available === false ? `<div class="caution-box" role="status"><strong>Statut :</strong> Ce logement est actuellement marqué comme déjà loué.</div>` : ""}
-    ${caution ? `<div class="caution-box"><strong>Caution / conditions :</strong> ${escapeHTML(caution)}</div>` : ""}
+    ${(publisherType || visitFee) ? `<div class="caution-box">
+      ${publisherType === "direct" ? "<strong>Direct propriétaire</strong> (0 frais d’agence)" : publisherType === "agency" ? "<strong>Agence / Démarcheur</strong>" : ""}
+      ${visitFee ? `${publisherType ? " · " : ""}<strong>Frais de visite :</strong> ${escapeHTML(visitFee)}` : ""}
+    </div>` : ""}
+    ${caution ? `<div class="caution-box"><strong>Caution / avance :</strong> ${escapeHTML(caution)}${entryTotal ? `<br><strong>Total estimé pour entrer :</strong> ${escapeHTML(entryTotal)}` : ""}</div>` : ""}
     ${mediaGallery}
-    <div class="tags">${tags.map(tag => `<span>${escapeHTML(tag)}</span>`).join("")}</div>
+    <div class="tags">${tags.map(tag => `<span${/^direct\s+propri/i.test(tag) ? ' class="tag-direct"' : ""}>${escapeHTML(tag)}</span>`).join("")}</div>
     <div class="contact-actions">
       <a class="btn" href="https://wa.me/${escapeHTML(phoneDigits)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">WhatsApp</a>
       <a class="ghost" href="tel:+${escapeHTML(phoneDigits)}">Appeler</a>
     </div>
     ${mapsHref ? `<a class="ghost" href="${escapeHTML(mapsHref)}" target="_blank" rel="noopener">Voir l’itinéraire (Google Maps)</a>` : ""}
     <button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button>
-    <div class="safety-note">Conseil sécurité : ne versez jamais d’argent (frais de visite ou caution) avant d’avoir visité le logement en personne.</div>
+    <div class="safety-note">Conseil sécurité : n’envoyez <strong>jamais</strong> d’argent (frais de visite, carburant ou caution) par Wave, Orange Money, MTN MoMo ou Moov Money avant d’avoir visité le logement sur place.</div>
     <form id="visit-form">
       <h3>Demander une visite</h3>
       <p class="muted">${accountRequired ? "Connectez-vous pour transmettre la demande au propriétaire." : "La demande reste enregistrée uniquement sur cet appareil."}</p>
@@ -770,8 +872,29 @@ document.addEventListener("click", async event => {
     navigate("list");
     return;
   }
+  if (target.dataset.quickBudget !== undefined) {
+    typeFilter = "";
+    cityFilter = "";
+    rateFilter = "";
+    maxPrice = target.dataset.quickBudget;
+    navigate("list");
+    return;
+  }
+  if (target.dataset.quickRate !== undefined) {
+    typeFilter = "";
+    cityFilter = "";
+    maxPrice = "";
+    rateFilter = target.dataset.quickRate;
+    navigate("list");
+    return;
+  }
   if (target.dataset.cautionPreset !== undefined) {
     $("publish-form").elements.caution.value = target.dataset.cautionPreset;
+    updateEntryTotalPreview();
+    return;
+  }
+  if (target.dataset.visitPreset !== undefined) {
+    $("publish-form").elements.visit_fee.value = target.dataset.visitPreset;
     return;
   }
   if (target.dataset.favorite) {
@@ -1109,7 +1232,13 @@ document.addEventListener("click", async event => {
       if (!item) break;
       const shareUrl = buildShareUrl(item.id);
       const caution = getCautionValue(item);
-      const shareText = `${item.title} — ${money(item.price)}${getRateUnit(item)}${caution ? ` (${caution})` : ""}, ${item.district}, ${item.city}`;
+      const pubType = getPublisherType(item);
+      const shareText = [
+        `🏠 ${item.title}`,
+        `📍 ${item.district}, ${item.city}`,
+        `💰 ${money(item.price)}${getRateUnit(item)}${caution ? ` (${caution})` : ""}`,
+        pubType === "direct" ? "✅ Direct propriétaire (0 frais d’agence)" : ""
+      ].filter(Boolean).join("\n");
 
       if (navigator.share && shareUrl) {
         navigator.share({
@@ -1134,8 +1263,11 @@ document.addEventListener("change", event => {
   if (event.target.id === "price-filter") { maxPrice = event.target.value; render(); }
   if (event.target.id === "rate-filter") { rateFilter = event.target.value; render(); }
   if (event.target.id === "sort-filter") { sort = event.target.value; render(); }
-  if (event.target.name === "rate_period") { updatePriceLabel(); }
+  if (event.target.name === "rate_period") { updatePriceLabel(); updateEntryTotalPreview(); }
 });
+
+$("publish-form").elements.price.addEventListener("input", updateEntryTotalPreview);
+$("publish-form").elements.caution.addEventListener("input", updateEntryTotalPreview);
 
 $("search").addEventListener("input", event => {
   query = event.target.value;
@@ -1152,6 +1284,23 @@ $("message-dialog").addEventListener("close", () => {
 function updatePriceLabel() {
   const ratePeriod = $("publish-form").elements.rate_period.value;
   $("price-label-text").textContent = ratePeriod === "day" ? "Tarif par jour (FCFA)" : "Loyer mensuel (FCFA)";
+}
+
+function updateEntryTotalPreview() {
+  const form = $("publish-form");
+  const total = estimateEntryTotal(
+    form.elements.price.value,
+    form.elements.rate_period.value,
+    form.elements.caution.value
+  );
+  const box = $("entry-total-preview");
+  if (total) {
+    box.hidden = false;
+    box.innerHTML = `<strong>Total estimé pour entrer :</strong> ${escapeHTML(total)}`;
+  } else {
+    box.hidden = true;
+    box.textContent = "";
+  }
 }
 
 function updatePhotoCountHint() {
@@ -1243,6 +1392,7 @@ function resetPublishEditor() {
   $("publish-submit").textContent = "Enregistrer l’annonce";
   document.querySelectorAll('#equipment-choices input[type="checkbox"]').forEach(cb => { cb.checked = false; });
   updatePriceLabel();
+  updateEntryTotalPreview();
   if (listingMap) {
     listingMap.remove();
     listingMap = null;
@@ -1276,6 +1426,8 @@ function openListingEditor(item) {
   for (const name of ["title", "type", "city", "district", "price", "area", "rooms", "phone"]) {
     form.elements[name].value = item[name] ?? "";
   }
+  form.elements.publisher_type.value = getPublisherType(item) || "direct";
+  form.elements.visit_fee.value = getVisitFee(item);
   form.elements.rate_period.value = getRatePeriod(item);
   form.elements.caution.value = getCautionValue(item);
   const itemTags = new Set((Array.isArray(item.tags) ? item.tags : []).map(t => String(t).toLowerCase()));
@@ -1283,6 +1435,7 @@ function openListingEditor(item) {
     cb.checked = itemTags.has(cb.value.toLowerCase());
   });
   updatePriceLabel();
+  updateEntryTotalPreview();
   $("publish-heading").textContent = "Modifier l’annonce";
   $("publish-submit").textContent = "Enregistrer les modifications";
   $("publish-status").textContent = "";
@@ -1419,6 +1572,8 @@ $("publish-form").addEventListener("submit", async event => {
   const title = String(data.get("title")).trim();
   const ratePeriod = String(data.get("rate_period") || "month");
   const caution = String(data.get("caution") || "").trim();
+  const publisherType = String(data.get("publisher_type") || "direct");
+  const visitFee = String(data.get("visit_fee") || "").trim();
   const selectedEquipment = Array.from(document.querySelectorAll('#equipment-choices input[type="checkbox"]:checked')).map(cb => cb.value);
   const photos = [...selectedPhotos];
   const videos = selectedVideo ? [selectedVideo] : [];
@@ -1472,7 +1627,7 @@ $("publish-form").addEventListener("submit", async event => {
     rooms: Number(data.get("rooms")),
     phone: digits,
     ...coordinates,
-    tags: buildListingTags(editingListing?.tags, ratePeriod, caution, selectedEquipment),
+    tags: buildListingTags(editingListing?.tags, ratePeriod, caution, selectedEquipment, publisherType, visitFee),
     media: [...existingMedia]
   };
 
@@ -1557,6 +1712,7 @@ $("publish-form").addEventListener("submit", async event => {
 
 const typeSelect = $("publish-form").elements.type;
 typeSelect.innerHTML = TYPES.map(name => `<option>${escapeHTML(name)}</option>`).join("");
+$("ci-cities").innerHTML = CI_CITIES.map(city => `<option value="${escapeHTML(city)}">`).join("");
 $("equipment-choices").innerHTML = EQUIPMENT_TAGS.map(name =>
   `<label class="equip-chip"><input type="checkbox" value="${escapeHTML(name)}"><span>${escapeHTML(name)}</span></label>`
 ).join("");
