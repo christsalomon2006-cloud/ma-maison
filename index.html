@@ -93,10 +93,13 @@ dialog::backdrop{background:#102023a8}
 .account-listing{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .listing-actions{display:flex;flex-wrap:wrap;gap:6px}
 .listing-actions button{padding:7px 10px;font-size:13px}
-.media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
-.media-preview img,.media-preview video{width:100%;height:90px;object-fit:cover;border-radius:10px;background:var(--surface)}
-.media-item{position:relative}
-.media-item small{display:block;color:var(--muted);font-size:12px}
+.media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.media-preview img,.media-preview video{width:100%;height:96px;object-fit:cover;border-radius:10px;background:var(--surface)}
+.media-item{position:relative;min-width:0}
+.media-item small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.media-actions{display:flex;gap:4px;margin-top:4px}
+.media-actions button{flex:1;padding:5px 4px;font-size:12px;border-radius:8px}
+.media-actions .remove-media-btn{color:var(--red)}
 .media-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .media-gallery img,.media-gallery video{width:100%;max-height:300px;object-fit:cover;border-radius:12px;background:var(--surface)}
 .media-gallery img,.detail-cover-img{cursor:zoom-in}
@@ -174,10 +177,12 @@ dialog::backdrop{background:#102023a8}
     <label>Surface (m²)<input required type="number" name="area" min="5" max="100000"></label>
     <label>Nombre de pièces<input required type="number" name="rooms" min="0" max="30" value="1"></label>
     <label>Téléphone / WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
-    <label>Photos (5 maximum)<input id="listing-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">JPG, PNG ou WebP · compressées automatiquement</small></label>
+    <label>Photos (5 maximum)<input id="listing-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small id="photo-count-hint" class="muted">JPG, PNG ou WebP · compressées automatiquement</small></label>
     <div id="photo-preview" class="media-preview" aria-live="polite"></div>
     <label>Vidéo (1 maximum)<input id="listing-video" type="file" accept="video/mp4,video/webm,video/quicktime"><small class="muted">MP4, WebM ou MOV · 100 Mo maximum</small></label>
     <div id="video-preview" class="media-preview" aria-live="polite"></div>
+    <input id="replace-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+    <input id="replace-video-input" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
     <section id="existing-media-section" hidden><h3>Médias déjà publiés</h3><div id="existing-media" class="media-preview"></div></section>
     <p id="publish-status" class="muted" role="status"></p>
     <button id="publish-submit" class="btn" type="submit">Enregistrer l’annonce</button>
@@ -198,7 +203,7 @@ dialog::backdrop{background:#102023a8}
 <dialog id="detail-dialog"><div id="detail-content" class="dialog-body"></div></dialog>
 <dialog id="message-dialog"><div id="message-content" class="dialog-body"></div></dialog>
 <script src="config.js"></script>
-<script src="backend.js"></script>
+<script src="backend.js?v=2"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 "use strict";
@@ -399,6 +404,9 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 const previewUrlsByField = { "photo-preview": [], "video-preview": [] };
+let selectedPhotos = [];
+let selectedVideo = null;
+let pendingReplaceTarget = null;
 let profilePreviewUrl = "";
 let editingListing = null;
 let existingMedia = [];
@@ -407,6 +415,14 @@ let listingMap = null;
 let listingMarker = null;
 let resultsMap = null;
 let installPrompt = null;
+
+function isValidPhotoFile(file) {
+  return Boolean(file && ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= MAX_RAW_PHOTO_BYTES);
+}
+
+function isValidVideoFile(file) {
+  return Boolean(file && ["video/mp4", "video/webm", "video/quicktime"].includes(file.type) && file.size <= MAX_VIDEO_BYTES);
+}
 
 function save(key, value) {
   try {
@@ -769,6 +785,32 @@ document.addEventListener("click", async event => {
     openListing(target.dataset.open);
     return;
   }
+  if (target.dataset.removeNewPhoto !== undefined) {
+    const index = Number(target.dataset.removeNewPhoto);
+    if (index >= 0 && index < selectedPhotos.length) {
+      selectedPhotos.splice(index, 1);
+      renderNewPhotoPreviews();
+    }
+    return;
+  }
+  if (target.dataset.replaceNewPhoto !== undefined) {
+    const index = Number(target.dataset.replaceNewPhoto);
+    if (index >= 0 && index < selectedPhotos.length) {
+      pendingReplaceTarget = { kind: "new-photo", index };
+      $("replace-photo-input").click();
+    }
+    return;
+  }
+  if (target.dataset.replaceMedia !== undefined) {
+    const index = Number(target.dataset.replaceMedia);
+    const entry = existingMedia[index];
+    if (entry) {
+      pendingReplaceTarget = { kind: entry.type === "video" ? "existing-video" : "existing-photo", index };
+      if (entry.type === "video") $("replace-video-input").click();
+      else $("replace-photo-input").click();
+    }
+    return;
+  }
   if (target.dataset.removeMedia !== undefined) {
     const index = Number(target.dataset.removeMedia);
     const removed = existingMedia[index];
@@ -776,6 +818,7 @@ document.addEventListener("click", async event => {
       existingMedia.splice(index, 1);
       removedMedia.push(removed);
       renderExistingMedia();
+      renderNewPhotoPreviews();
     }
     return;
   }
@@ -830,6 +873,14 @@ document.addEventListener("click", async event => {
   }
 
   switch (target.dataset.action) {
+    case "remove-new-video":
+      selectedVideo = null;
+      renderNewVideoPreview();
+      break;
+    case "replace-new-video":
+      pendingReplaceTarget = { kind: "new-video" };
+      $("replace-video-input").click();
+      break;
     case "reset-filters":
       typeFilter = "";
       cityFilter = "";
@@ -1103,35 +1154,84 @@ function updatePriceLabel() {
   $("price-label-text").textContent = ratePeriod === "day" ? "Tarif par jour (FCFA)" : "Loyer mensuel (FCFA)";
 }
 
-function previewFiles(inputId, previewId) {
-  (previewUrlsByField[previewId] || []).forEach(url => URL.revokeObjectURL(url));
-  previewUrlsByField[previewId] = [];
-  const files = Array.from($(inputId).files || []);
-  const preview = $(previewId);
-  preview.innerHTML = files.map(file => {
+function updatePhotoCountHint() {
+  const retainedPhotos = existingMedia.filter(entry => entry.type === "image").length;
+  const total = retainedPhotos + selectedPhotos.length;
+  const hint = $("photo-count-hint");
+  if (hint) {
+    hint.textContent = total > 0
+      ? `${total}/${MAX_PHOTOS} photo${total > 1 ? "s" : ""} · JPG, PNG ou WebP`
+      : "JPG, PNG ou WebP · compressées automatiquement";
+  }
+}
+
+function renderNewPhotoPreviews() {
+  previewUrlsByField["photo-preview"].forEach(url => URL.revokeObjectURL(url));
+  previewUrlsByField["photo-preview"] = [];
+  const preview = $("photo-preview");
+  preview.innerHTML = selectedPhotos.map((file, index) => {
     const url = URL.createObjectURL(file);
-    previewUrlsByField[previewId].push(url);
-    const element = file.type.startsWith("video/") ? `<video src="${url}" muted></video>` : `<img src="${url}" alt="">`;
-    return `<div class="media-item">${element}<small>${escapeHTML(file.name)}</small></div>`;
+    previewUrlsByField["photo-preview"].push(url);
+    return `<div class="media-item">
+      <img src="${url}" alt="Aperçu photo ${index + 1}">
+      <small>${escapeHTML(file.name)}</small>
+      <div class="media-actions">
+        <button class="ghost" type="button" data-replace-new-photo="${index}">Changer</button>
+        <button class="ghost remove-media-btn" type="button" data-remove-new-photo="${index}">Retirer</button>
+      </div>
+    </div>`;
   }).join("");
+  updatePhotoCountHint();
+}
+
+function renderNewVideoPreview() {
+  previewUrlsByField["video-preview"].forEach(url => URL.revokeObjectURL(url));
+  previewUrlsByField["video-preview"] = [];
+  const preview = $("video-preview");
+  if (!selectedVideo) {
+    preview.innerHTML = "";
+    return;
+  }
+  const url = URL.createObjectURL(selectedVideo);
+  previewUrlsByField["video-preview"].push(url);
+  preview.innerHTML = `<div class="media-item">
+    <video src="${url}" muted controls preload="metadata"></video>
+    <small>${escapeHTML(selectedVideo.name)}</small>
+    <div class="media-actions">
+      <button class="ghost" type="button" data-action="replace-new-video">Changer</button>
+      <button class="ghost remove-media-btn" type="button" data-action="remove-new-video">Retirer</button>
+    </div>
+  </div>`;
 }
 
 function renderExistingMedia() {
   const section = $("existing-media-section");
   const container = $("existing-media");
-  section.hidden = !editingListing;
+  section.hidden = !editingListing || existingMedia.length === 0;
   container.innerHTML = editingListing
     ? existingMedia.map((entry, index) => {
         const url = safeMediaUrl(entry);
         if (!url) return "";
         const preview = entry.type === "video" ? `<video src="${escapeHTML(url)}" muted></video>` : `<img src="${escapeHTML(url)}" alt="">`;
-        return `<div class="media-item">${preview}<button class="ghost" type="button" data-remove-media="${index}">Retirer</button></div>`;
+        return `<div class="media-item">
+          ${preview}
+          <div class="media-actions">
+            <button class="ghost" type="button" data-replace-media="${index}">Changer</button>
+            <button class="ghost remove-media-btn" type="button" data-remove-media="${index}">Retirer</button>
+          </div>
+        </div>`;
       }).join("")
     : "";
+  updatePhotoCountHint();
 }
 
 function resetPublishEditor() {
   $("publish-form").reset();
+  selectedPhotos = [];
+  selectedVideo = null;
+  pendingReplaceTarget = null;
+  $("replace-photo-input").value = "";
+  $("replace-video-input").value = "";
   Object.keys(previewUrlsByField).forEach(key => {
     previewUrlsByField[key].forEach(url => URL.revokeObjectURL(url));
     previewUrlsByField[key] = [];
@@ -1152,6 +1252,7 @@ function resetPublishEditor() {
   existingMedia = [];
   removedMedia = [];
   renderExistingMedia();
+  updatePhotoCountHint();
 }
 
 $("publish-dialog").addEventListener("close", resetPublishEditor);
@@ -1168,6 +1269,9 @@ function openListingEditor(item) {
   editingListing = item;
   existingMedia = Array.isArray(item.media) ? [...item.media] : [];
   removedMedia = [];
+  selectedPhotos = [];
+  selectedVideo = null;
+  pendingReplaceTarget = null;
   const form = $("publish-form");
   for (const name of ["title", "type", "city", "district", "price", "area", "rooms", "phone"]) {
     form.elements[name].value = item[name] ?? "";
@@ -1182,18 +1286,96 @@ function openListingEditor(item) {
   $("publish-heading").textContent = "Modifier l’annonce";
   $("publish-submit").textContent = "Enregistrer les modifications";
   $("publish-status").textContent = "";
-  $("photo-preview").innerHTML = "";
-  $("video-preview").innerHTML = "";
   $("listing-photos").value = "";
   $("listing-video").value = "";
   renderExistingMedia();
+  renderNewPhotoPreviews();
+  renderNewVideoPreview();
   $("publish-dialog").showModal();
   initLocationPicker(item);
   $("message-dialog").close();
 }
 
-$("listing-photos").addEventListener("change", () => previewFiles("listing-photos", "photo-preview"));
-$("listing-video").addEventListener("change", () => previewFiles("listing-video", "video-preview"));
+$("listing-photos").addEventListener("change", () => {
+  const picked = Array.from($("listing-photos").files || []);
+  $("listing-photos").value = "";
+  if (!picked.length) return;
+
+  const invalid = picked.filter(file => !isValidPhotoFile(file));
+  const valid = picked.filter(file => isValidPhotoFile(file));
+  const retainedPhotos = existingMedia.filter(entry => entry.type === "image").length;
+  const remainingSlots = Math.max(0, MAX_PHOTOS - retainedPhotos - selectedPhotos.length);
+
+  if (valid.length > remainingSlots) {
+    selectedPhotos.push(...valid.slice(0, remainingSlots));
+    showMessage("Limite de photos atteinte", `Une annonce peut contenir ${MAX_PHOTOS} photos maximum.`);
+  } else {
+    selectedPhotos.push(...valid);
+  }
+  if (invalid.length) {
+    showMessage("Photo non acceptée", "Chaque photo doit être au format JPG, PNG ou WebP et ne pas dépasser 20 Mo.");
+  }
+  renderNewPhotoPreviews();
+});
+
+$("listing-video").addEventListener("change", () => {
+  const file = $("listing-video").files?.[0] || null;
+  $("listing-video").value = "";
+  if (!file) return;
+  if (!isValidVideoFile(file)) {
+    showMessage("Vidéo non acceptée", "La vidéo doit être au format MP4, WebM ou MOV et ne pas dépasser 100 Mo.");
+    return;
+  }
+  const existingVideoIndex = existingMedia.findIndex(entry => entry.type === "video");
+  if (existingVideoIndex !== -1) {
+    removedMedia.push(existingMedia[existingVideoIndex]);
+    existingMedia.splice(existingVideoIndex, 1);
+    renderExistingMedia();
+  }
+  selectedVideo = file;
+  renderNewVideoPreview();
+});
+
+$("replace-photo-input").addEventListener("change", () => {
+  const file = $("replace-photo-input").files?.[0] || null;
+  $("replace-photo-input").value = "";
+  const target = pendingReplaceTarget;
+  pendingReplaceTarget = null;
+  if (!file || !target) return;
+  if (!isValidPhotoFile(file)) {
+    showMessage("Photo non acceptée", "La photo doit être au format JPG, PNG ou WebP et ne pas dépasser 20 Mo.");
+    return;
+  }
+  if (target.kind === "new-photo" && target.index >= 0 && target.index < selectedPhotos.length) {
+    selectedPhotos[target.index] = file;
+    renderNewPhotoPreviews();
+  } else if (target.kind === "existing-photo" && target.index >= 0 && target.index < existingMedia.length) {
+    const [removed] = existingMedia.splice(target.index, 1);
+    if (removed) removedMedia.push(removed);
+    selectedPhotos.push(file);
+    renderExistingMedia();
+    renderNewPhotoPreviews();
+  }
+});
+
+$("replace-video-input").addEventListener("change", () => {
+  const file = $("replace-video-input").files?.[0] || null;
+  $("replace-video-input").value = "";
+  const target = pendingReplaceTarget;
+  pendingReplaceTarget = null;
+  if (!file || !target) return;
+  if (!isValidVideoFile(file)) {
+    showMessage("Vidéo non acceptée", "La vidéo doit être au format MP4, WebM ou MOV et ne pas dépasser 100 Mo.");
+    return;
+  }
+  if (target.kind === "existing-video" && target.index >= 0 && target.index < existingMedia.length) {
+    const [removed] = existingMedia.splice(target.index, 1);
+    if (removed) removedMedia.push(removed);
+    renderExistingMedia();
+  }
+  selectedVideo = file;
+  renderNewVideoPreview();
+});
 
 $("auth-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -1238,8 +1420,8 @@ $("publish-form").addEventListener("submit", async event => {
   const ratePeriod = String(data.get("rate_period") || "month");
   const caution = String(data.get("caution") || "").trim();
   const selectedEquipment = Array.from(document.querySelectorAll('#equipment-choices input[type="checkbox"]:checked')).map(cb => cb.value);
-  const photos = Array.from($("listing-photos").files || []);
-  const videos = Array.from($("listing-video").files || []);
+  const photos = [...selectedPhotos];
+  const videos = selectedVideo ? [selectedVideo] : [];
   const retainedPhotos = existingMedia.filter(entry => entry.type === "image").length;
   const retainedVideos = existingMedia.filter(entry => entry.type === "video").length;
 
@@ -1255,12 +1437,12 @@ $("publish-form").addEventListener("submit", async event => {
     showMessage("Trop de photos", `Une annonce peut contenir ${MAX_PHOTOS} photos maximum, y compris celles déjà conservées.`);
     return;
   }
-  if (photos.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > MAX_RAW_PHOTO_BYTES)) {
+  if (photos.some(file => !isValidPhotoFile(file))) {
     showMessage("Photo non acceptée", "Chaque photo doit être au format JPG, PNG ou WebP et ne pas dépasser 20 Mo avant compression.");
     return;
   }
-  if (retainedVideos + videos.length > 1 || videos.some(file => !["video/mp4", "video/webm", "video/quicktime"].includes(file.type) || file.size > MAX_VIDEO_BYTES)) {
-    showMessage("Vidéo non acceptée", "Une annonce peut contenir une seule vidéo MP4, WebM ou MOV de 100 Mo maximum. Retire d’abord la vidéo existante pour la remplacer.");
+  if (retainedVideos + videos.length > 1 || videos.some(file => !isValidVideoFile(file))) {
+    showMessage("Vidéo non acceptée", "Une annonce peut contenir une seule vidéo MP4, WebM ou MOV de 100 Mo maximum.");
     return;
   }
   const session = currentSession();
