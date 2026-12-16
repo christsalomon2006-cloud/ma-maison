@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="fr">
 <head>
@@ -86,6 +85,7 @@ dialog::backdrop{background:#102023a8}
 .close{justify-self:end}
 .success{padding:14px;border-radius:12px;background:var(--brand-soft)}
 .caution-box{padding:10px 12px;border-radius:10px;background:var(--surface);font-size:14px;border-left:3px solid var(--accent)}
+.description-box{padding:12px;border-radius:12px;background:var(--surface);font-size:15px;white-space:pre-line;line-height:1.5}
 .safety-note{padding:10px 12px;border-radius:10px;background:var(--brand-soft);font-size:13px}
 .contact-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .map-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
@@ -131,9 +131,16 @@ dialog::backdrop{background:#102023a8}
 .saved-search-chip button{border:0;background:none;padding:0;font-weight:700}
 .saved-search-badge{background:var(--accent);color:#fff;border-radius:99px;padding:1px 6px;font-size:11px;font-weight:700}
 .request-card{border:1px solid var(--line);border-radius:15px;padding:14px;display:grid;gap:8px;background:var(--bg)}
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.stat-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stat-box strong{display:block;font-size:24px;color:var(--brand)}
+.status-pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--brand-soft)}
+.status-pill.expired{background:var(--accent);color:#fff}
+.status-pill.rented{background:var(--red);color:#fff}
 @media(min-width:600px){
   .filters{grid-template-columns:repeat(4,1fr)}
   .filters .wide{grid-column:auto}
+  .stats-grid{grid-template-columns:repeat(4,1fr)}
   .art{height:150px;max-height:150px}
 }
 </style>
@@ -211,6 +218,9 @@ dialog::backdrop{background:#102023a8}
       <label>Équipements et critères (Côte d’Ivoire) <small class="muted">Facultatif</small></label>
       <div id="equipment-choices" class="equipment-grid"></div>
     </div>
+    <label>Description libre <small class="muted">Facultatif (800 caractères max)</small>
+      <textarea name="description" rows="4" maxlength="800" placeholder="Ex. 2e étage, proche du goudron et de la pharmacie, quartier calme, eau 24h/24…"></textarea>
+    </label>
     <label>Surface (m²)<input required type="number" name="area" min="5" max="100000"></label>
     <label>Nombre de pièces<input required type="number" name="rooms" min="0" max="30" value="1"></label>
     <label>Téléphone / WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
@@ -260,12 +270,13 @@ dialog::backdrop{background:#102023a8}
 <dialog id="detail-dialog"><div id="detail-content" class="dialog-body"></div></dialog>
 <dialog id="message-dialog"><div id="message-content" class="dialog-body"></div></dialog>
 <script src="config.js"></script>
-<script src="backend.js?v=3"></script>
+<script src="backend.js?v=4"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 "use strict";
 const SUPPORT_WA = "2250574531962";
 const PUBLIC_APP_URL = "";
+const LISTING_EXPIRY_DAYS = 30;
 
 const TYPES = ["Appartement","Maison","Studio","Colocation","Magasin","Terrain","Bureau","Chambre meublée"];
 const EMOJIS = {"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocation":"👥","Magasin":"🏪","Terrain":"🏞️","Bureau":"💼","Chambre meublée":"🛏️"};
@@ -290,9 +301,28 @@ const normalizeText = value => String(value ?? "")
   .replace(/[-’']/g, " ")
   .toLocaleLowerCase("fr");
 
-function formatAge(createdAt) {
-  if (!createdAt) return "";
-  const time = Date.parse(createdAt);
+function getListingTimestamp(item) {
+  const raw = item?.updated_at || item?.created_at;
+  const ms = raw ? Date.parse(raw) : NaN;
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function isListingExpired(item) {
+  const ms = getListingTimestamp(item);
+  if (!ms) return false;
+  return (Date.now() - ms) > LISTING_EXPIRY_DAYS * 86400000;
+}
+
+function getDaysLeft(item) {
+  const ms = getListingTimestamp(item);
+  if (!ms) return LISTING_EXPIRY_DAYS;
+  const elapsed = Math.floor((Date.now() - ms) / 86400000);
+  return Math.max(0, LISTING_EXPIRY_DAYS - elapsed);
+}
+
+function formatAge(dateStr) {
+  if (!dateStr) return "";
+  const time = Date.parse(dateStr);
   if (!Number.isFinite(time)) return "";
   const diffDays = Math.floor((Date.now() - time) / 86400000);
   if (diffDays <= 0) return "Publiée aujourd’hui";
@@ -465,9 +495,8 @@ function drawWrappedLines(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
   let current = "";
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
+    if (ctx.measureText(candidate).width <= maxWidth) current = candidate;
+    else {
       if (current) lines.push(current);
       current = word;
       if (lines.length === maxLines) break;
@@ -486,10 +515,7 @@ async function generateWhatsAppPoster(item) {
   canvas.width = 900;
   canvas.height = 1440;
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    showMessage("Affiche impossible", "Votre appareil ne supporte pas la génération d’image.");
-    return;
-  }
+  if (!ctx) { showMessage("Affiche impossible", "Votre appareil ne supporte pas la génération d’image."); return; }
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -527,9 +553,7 @@ async function generateWhatsAppPoster(item) {
       const drawH = img.height * scale;
       ctx.drawImage(img, photoX + (photoW - drawW) / 2, photoY + (photoH - drawH) / 2, drawW, drawH);
       drewPhoto = true;
-    } catch {
-      drewPhoto = false;
-    }
+    } catch { drewPhoto = false; }
   }
   if (!drewPhoto) {
     const softGrad = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
@@ -607,10 +631,7 @@ async function generateWhatsAppPoster(item) {
   ctx.fillText("Retrouvez cette annonce sur l’application Ma maison", 48, 1378);
 
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-  if (!blob) {
-    showMessage("Affiche impossible", "Impossible d’exporter l’image sur cet appareil.");
-    return;
-  }
+  if (!blob) { showMessage("Affiche impossible", "Impossible d’exporter l’image sur cet appareil."); return; }
   if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
   posterPreviewUrl = URL.createObjectURL(blob);
   const posterFile = new File([blob], `ma-maison-${item.id}.png`, { type: "image/png" });
@@ -699,10 +720,16 @@ const hasBackend = () => typeof backend.isConfigured === "function" && Boolean(b
 const currentSession = () => typeof backend.session === "function" ? backend.session() : null;
 
 let listings = hasBackend() ? [] : [...own];
+let adminListings = [];
 let requests = [];
 let ownerProfiles = {};
+let isAdmin = false;
 let isLoadingListings = hasBackend();
 let isLoadingRequests = false;
+let isLoadingAdmin = false;
+let adminFilter = "all";
+let adminQuery = "";
+let adminError = "";
 let requestsError = "";
 let tab = "home";
 let query = "";
@@ -787,7 +814,7 @@ function safeProfileUrl(url) {
 function matchesSearchCriteria(item, criteria) {
   const q = normalizeText((criteria.query || "").trim());
   const itemTags = (Array.isArray(item.tags) ? item.tags : []).map(t => normalizeText(t));
-  return (!q || normalizeText(`${item.title} ${item.type} ${item.city} ${item.district} ${(item.tags || []).join(" ")}`).includes(q)) &&
+  return (!q || normalizeText(`${item.title} ${item.type} ${item.city} ${item.district} ${item.description || ""} ${(item.tags || []).join(" ")}`).includes(q)) &&
     (!criteria.typeFilter || item.type === criteria.typeFilter) &&
     (!criteria.cityFilter || item.city === criteria.cityFilter) &&
     (!criteria.maxPrice || Number(item.price) <= Number(criteria.maxPrice)) &&
@@ -799,6 +826,7 @@ function matchesSearchCriteria(item, criteria) {
 function countNewForSearch(search) {
   const since = Number(search?.lastSeenAt || 0);
   return listings.filter(item => {
+    if (isListingExpired(item) || item.is_available === false) return false;
     const created = item.created_at ? Date.parse(item.created_at) : 0;
     return created > since && matchesSearchCriteria(item, search);
   }).length;
@@ -811,7 +839,7 @@ function card(item) {
   const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
   const tags = Array.isArray(item.tags) ? item.tags : [];
   const rentedBadge = item.is_available === false ? `<span class="badge-rented">Loué</span>` : "";
-  const ageText = formatAge(item.created_at);
+  const ageText = formatAge(item.updated_at || item.created_at);
   return `<article class="card">
     <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}">
       ${cover
@@ -834,17 +862,19 @@ function card(item) {
   </article>`;
 }
 
+function activePublicListings() {
+  return listings.filter(item => item.is_available !== false && !isListingExpired(item));
+}
+
 function filtered() {
   const criteria = { query, typeFilter, cityFilter, maxPrice, rateFilter, directOnly, equipmentFilters };
-  return listings
+  return activePublicListings()
     .filter(item => matchesSearchCriteria(item, criteria))
     .sort((a, b) => {
       if (sort === "price") return Number(a.price) - Number(b.price);
       if (sort === "price-desc") return Number(b.price) - Number(a.price);
       if (sort === "area") return Number(b.area) - Number(a.area);
-      const da = a.created_at ? Date.parse(a.created_at) : 0;
-      const db = b.created_at ? Date.parse(b.created_at) : 0;
-      return db - da;
+      return getListingTimestamp(b) - getListingTimestamp(a);
     });
 }
 
@@ -873,6 +903,70 @@ function renderSavedSearchesStrip() {
   }).join("")}</div>`;
 }
 
+function renderAdminView() {
+  const totalCount = adminListings.length;
+  const expiredCount = adminListings.filter(i => i.is_available !== false && isListingExpired(i)).length;
+  const rentedCount = adminListings.filter(i => i.is_available === false).length;
+  const activeCount = totalCount - expiredCount - rentedCount;
+  const q = normalizeText(adminQuery.trim());
+  const visible = adminListings.filter(item => {
+    const expired = isListingExpired(item);
+    const rented = item.is_available === false;
+    if (adminFilter === "active" && (expired || rented)) return false;
+    if (adminFilter === "rented" && !rented) return false;
+    if (adminFilter === "expired" && (!expired || rented)) return false;
+    if (q && !normalizeText(`${item.title} ${item.city} ${item.district} ${item.phone}`).includes(q)) return false;
+    return true;
+  });
+
+  return `<div class="section-title"><h2>Modération Admin</h2><button class="ghost" data-tab="account">Retour compte</button></div>
+  <div class="stats-grid">
+    <div class="stat-box"><strong>${activeCount}</strong><span class="muted">Actives</span></div>
+    <div class="stat-box"><strong>${rentedCount}</strong><span class="muted">Louées</span></div>
+    <div class="stat-box"><strong>${expiredCount}</strong><span class="muted">Expirées (&gt;30j)</span></div>
+    <div class="stat-box"><strong>${requests.length}</strong><span class="muted">Demandes</span></div>
+  </div>
+  <div class="chips">
+    <button class="ghost${adminFilter === "all" ? " on" : ""}" data-admin-filter="all">Toutes (${totalCount})</button>
+    <button class="ghost${adminFilter === "active" ? " on" : ""}" data-admin-filter="active">Actives (${activeCount})</button>
+    <button class="ghost${adminFilter === "rented" ? " on" : ""}" data-admin-filter="rented">Louées (${rentedCount})</button>
+    <button class="ghost${adminFilter === "expired" ? " on" : ""}" data-admin-filter="expired">Expirées (${expiredCount})</button>
+  </div>
+  <input id="admin-search" type="search" value="${escapeHTML(adminQuery)}" placeholder="Filtrer par titre, quartier, numéro…" style="width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
+  ${isLoadingAdmin ? `<p class="empty" role="status">Chargement de la modération…</p>` : ""}
+  ${adminError ? `<div class="empty" role="alert">${escapeHTML(adminError)}</div>` : ""}
+  ${!isLoadingAdmin && !visible.length ? `<div class="empty">Aucune annonce dans cette catégorie.</div>` : ""}
+  ${visible.map(item => {
+    const expired = isListingExpired(item);
+    const rented = item.is_available === false;
+    const badge = rented
+      ? `<span class="status-pill rented">Loué</span>`
+      : expired
+        ? `<span class="status-pill expired">Expirée</span>`
+        : `<span class="status-pill">Active · ${getDaysLeft(item)}j</span>`;
+    return `<div class="account-listing">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+        <strong>${escapeHTML(item.title)}</strong>
+        ${badge}
+      </div>
+      <div class="muted">${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${money(item.price)} ${getRateUnit(item)} · ${escapeHTML(formatReadablePhone(item.phone))}</div>
+      <div class="listing-actions">
+        <button class="ghost" data-admin-open="${escapeHTML(item.id)}">Voir</button>
+        <button class="ghost" data-admin-renew="${escapeHTML(item.id)}">Renouveler 30j</button>
+        <button class="ghost" data-admin-toggle="${escapeHTML(item.id)}" data-next-availability="${rented}">${rented ? "Remettre active" : "Marquer louée"}</button>
+        <button class="ghost" data-admin-delete="${escapeHTML(item.id)}" style="color:var(--red)">Supprimer</button>
+      </div>
+    </div>`;
+  }).join("")}
+  <h2>Demandes « Je cherche un logement » (${requests.length})</h2>
+  ${requests.length ? requests.map(req => `<div class="account-listing">
+    <div><strong>${escapeHTML(req.type)}</strong> · ${escapeHTML(req.city)} (${money(req.max_price)}) · ${escapeHTML(formatReadablePhone(req.phone))}</div>
+    <div class="listing-actions">
+      <button class="ghost" data-admin-delete-request="${escapeHTML(req.id)}" style="color:var(--red)">Supprimer la demande</button>
+    </div>
+  </div>`).join("") : `<p class="muted">Aucune demande publiée.</p>`}`;
+}
+
 function render() {
   if (resultsMap) {
     resultsMap.remove();
@@ -891,8 +985,9 @@ function render() {
   let html = "";
 
   if (tab === "home") {
-    const cheapest = [...listings].sort((a, b) => Number(a.price) - Number(b.price)).slice(0, 4);
-    const dailyListings = listings.filter(item => getRatePeriod(item) === "day").slice(0, 4);
+    const active = activePublicListings();
+    const cheapest = [...active].sort((a, b) => Number(a.price) - Number(b.price)).slice(0, 4);
+    const dailyListings = active.filter(item => getRatePeriod(item) === "day").slice(0, 4);
     html = `<section class="hero">
       <h1>Trouvez votre chez-vous en Côte d’Ivoire</h1>
       <p>Appartements, studios, maisons, cours communes et meublés.</p>
@@ -912,16 +1007,17 @@ function render() {
     ${renderCompareBanner()}
     ${renderSavedSearchesStrip()}
     ${hasBackend() && isLoadingListings ? `<p class="empty" role="status">Chargement des logements…</p>` : ""}
-    ${hasBackend() && !isLoadingListings && listings.length === 0 ? `<p class="empty">Aucune annonce publiée pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>` : ""}
+    ${hasBackend() && !isLoadingListings && active.length === 0 ? `<p class="empty">Aucune annonce active pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>` : ""}
     <h2>Explorer par catégorie</h2>
     <div class="horizontal">${TYPES.map((name, index) => `<button class="tile" data-filter-type="${escapeHTML(name)}"><b aria-hidden="true">${["🏢","🏡","🛋️","👥","🏪","🏞️","💼","🛏️"][index]}</b>${escapeHTML(name)}</button>`).join("")}</div>
     ${dailyListings.length ? `<h2>Meublés & séjours courts</h2><div class="horizontal">${dailyListings.map(card).join("")}</div>` : ""}
     <h2>Petits loyers</h2>
     <div class="horizontal">${cheapest.map(card).join("")}</div>
     <h2>Nouveautés</h2>
-    <div class="grid">${listings.slice(0, 6).map(card).join("")}</div>`;
+    <div class="grid">${active.slice(0, 6).map(card).join("")}</div>`;
   } else if (tab === "list") {
-    const cities = [...new Set(listings.map(item => item.city).filter(Boolean))].sort();
+    const active = activePublicListings();
+    const cities = [...new Set(active.map(item => item.city).filter(Boolean))].sort();
     const items = filtered();
     const hasActiveFilters = Boolean(typeFilter || cityFilter || maxPrice || rateFilter || directOnly || equipmentFilters.length || query.trim());
     html = `<div class="section-title"><h2>Logements à louer</h2><div style="display:flex;gap:8px"><button class="ghost" data-tab="requests">Demandes</button><button class="ghost" data-tab="map">Carte</button></div></div>
@@ -980,13 +1076,15 @@ function render() {
   } else if (tab === "favorites") {
     const items = listings.filter(item => favorites.includes(String(item.id)));
     html = `<h2>Mes favoris${items.length ? ` (${items.length})` : ""}</h2>${renderCompareBanner()}${items.length ? `<div class="grid">${items.map(card).join("")}</div>` : `<div class="empty">Touchez le ♡ sur une annonce pour la retrouver ici.</div>`}`;
+  } else if (tab === "admin" && isAdmin) {
+    html = renderAdminView();
   } else {
     const session = currentSession();
     const installed = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
     const accountStatus = !hasBackend()
       ? `<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces ne peuvent pas être chargées.</p>`
       : session
-        ? `<p class="muted">Connecté avec ${escapeHTML(session.user?.email || "votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>`
+        ? `<p class="muted">Connecté avec ${escapeHTML(session.user?.email || "votre compte")}.</p><button class="btn" data-action="sign-out">Se déconnecter</button><button class="account-row" data-action="my-listings"><span>Mes annonces partagées</span>›</button><button class="account-row" data-action="received-visits"><span>Demandes de visite reçues</span>›</button>${isAdmin ? `<button class="account-row" data-action="open-admin"><span>Espace Admin (modération)</span><em>Admin</em>›</button>` : ""}`
         : `<p class="muted">Connectez-vous pour publier une annonce ou demander une visite.</p><button class="btn" data-action="auth">Se connecter ou créer un compte</button>`;
     const avatar = safeProfileUrl(profile.avatar_url);
     const avatarHTML = avatar
@@ -1038,16 +1136,9 @@ function setPickerLocation(latitude, longitude) {
 }
 
 function initLocationPicker(item = null) {
-  if (listingMap) {
-    listingMap.remove();
-    listingMap = null;
-    listingMarker = null;
-  }
+  if (listingMap) { listingMap.remove(); listingMap = null; listingMarker = null; }
   const form = $("publish-form");
-  if (!window.L) {
-    $("location-status").textContent = "Carte indisponible; l’emplacement reste facultatif.";
-    return;
-  }
+  if (!window.L) { $("location-status").textContent = "Carte indisponible; l’emplacement reste facultatif."; return; }
   const hasLocation = item && hasCoordinates(item);
   const center = hasLocation ? [Number(item.latitude), Number(item.longitude)] : [5.35, -4.0];
   listingMap = L.map("listing-map", { maxBounds: L.latLngBounds([4.2, -8.7], [10.8, -2.4]), maxBoundsViscosity: 1 }).setView(center, hasLocation ? 14 : 7);
@@ -1058,16 +1149,16 @@ function initLocationPicker(item = null) {
     listingMarker = L.marker(center).addTo(listingMap);
     $("location-status").textContent = "Repère approximatif sélectionné. L’adresse exacte n’est pas affichée.";
   } else {
-    form.elements.latitude.value = "";
-    form.elements.longitude.value = "";
+    form.elements.latitude.value = ""; form.elements.longitude.value = "";
     $("location-status").textContent = "Facultatif : touche la carte pour choisir un repère approximatif.";
   }
   listingMap.on("click", event => setPickerLocation(event.latlng.lat, event.latlng.lng));
   setTimeout(() => listingMap?.invalidateSize(), 100);
 }
 
-function openListing(id) {
-  const item = listings.find(entry => String(entry.id) === String(id));
+function openListing(id, sourceList = null) {
+  const item = (sourceList || listings).find(entry => String(entry.id) === String(id))
+    || adminListings.find(entry => String(entry.id) === String(id));
   if (!item) return;
   const accountRequired = hasBackend();
   const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
@@ -1085,7 +1176,8 @@ function openListing(id) {
   const entryTotal = estimateEntryTotal(item.price, getRatePeriod(item), caution);
   const publisherType = getPublisherType(item);
   const visitFee = getVisitFee(item);
-  const ageText = formatAge(item.created_at);
+  const ageText = formatAge(item.updated_at || item.created_at);
+  const expired = isListingExpired(item);
   const phoneDigits = cleanPhoneDigits(item.phone);
   const owner = ownerProfiles[item.owner_id];
   const ownerAvatar = safeProfileUrl(owner?.avatar_url);
@@ -1119,11 +1211,13 @@ function openListing(id) {
     <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²${item.rooms ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
     ${ownerCard}
     ${item.is_available === false ? `<div class="caution-box" role="status"><strong>Statut :</strong> Ce logement est actuellement marqué comme déjà loué.</div>` : ""}
+    ${expired ? `<div class="caution-box" role="status"><strong>Annonce ancienne :</strong> Publiée il y a plus de 30 jours. Vérifiez auprès du propriétaire si le logement est toujours libre.</div>` : ""}
     ${(publisherType || visitFee) ? `<div class="caution-box">
       ${publisherType === "direct" ? "<strong>Direct propriétaire</strong> (0 frais d’agence)" : publisherType === "agency" ? "<strong>Agence / Démarcheur</strong>" : ""}
       ${visitFee ? `${publisherType ? " · " : ""}<strong>Frais de visite :</strong> ${escapeHTML(visitFee)}` : ""}
     </div>` : ""}
     ${caution ? `<div class="caution-box"><strong>Caution / avance :</strong> ${escapeHTML(caution)}${entryTotal ? `<br><strong>Total estimé pour entrer :</strong> ${escapeHTML(entryTotal)}` : ""}</div>` : ""}
+    ${item.description ? `<div class="description-box">${escapeHTML(item.description)}</div>` : ""}
     ${mediaGallery}
     <div class="tags">${tags.map(tag => `<span${/^direct\s+propri/i.test(tag) ? ' class="tag-direct"' : ""}>${escapeHTML(tag)}</span>`).join("")}</div>
     <div class="contact-actions">
@@ -1152,18 +1246,12 @@ function openListing(id) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const session = currentSession();
-    if (hasBackend() && !session) {
-      $("auth-dialog").showModal();
-      return;
-    }
+    if (hasBackend() && !session) { $("auth-dialog").showModal(); return; }
     try {
       if (hasBackend()) {
         await backend.createVisit({
-          listing_id: item.id,
-          requester_id: session.user.id,
-          name: String(form.get("name")).trim(),
-          email: String(form.get("email")).trim(),
-          visit_date: form.get("date")
+          listing_id: item.id, requester_id: session.user.id,
+          name: String(form.get("name")).trim(), email: String(form.get("email")).trim(), visit_date: form.get("date")
         });
       } else {
         const visits = load("ma-maison-visits", []);
@@ -1179,10 +1267,7 @@ function openListing(id) {
 
 function openCompareModal() {
   const items = compareIds.map(id => listings.find(l => String(l.id) === id)).filter(Boolean);
-  if (items.length < 2) {
-    showMessage("Comparateur", "Sélectionnez au moins 2 logements à comparer.");
-    return;
-  }
+  if (items.length < 2) { showMessage("Comparateur", "Sélectionnez au moins 2 logements à comparer."); return; }
   const rows = [
     ["Loyer", item => `<strong>${money(item.price)}</strong> <small>${getRateUnit(item)}</small>`],
     ["Caution", item => escapeHTML(getCautionValue(item) || "Non précisée")],
@@ -1228,16 +1313,82 @@ document.addEventListener("click", async event => {
   const target = event.target.closest("button");
   if (!target) return;
 
-  if (target.dataset.tab) {
-    navigate(target.dataset.tab);
+  if (target.dataset.tab) { navigate(target.dataset.tab); return; }
+  if (target.dataset.filterType !== undefined) {
+    typeFilter = target.dataset.filterType; cityFilter = ""; maxPrice = ""; rateFilter = "";
+    navigate("list");
     return;
   }
-  if (target.dataset.filterType !== undefined) {
-    typeFilter = target.dataset.filterType;
-    cityFilter = "";
-    maxPrice = "";
-    rateFilter = "";
-    navigate("list");
+  if (target.dataset.adminFilter !== undefined) {
+    adminFilter = target.dataset.adminFilter;
+    render();
+    return;
+  }
+  if (target.dataset.adminOpen !== undefined) {
+    openListing(target.dataset.adminOpen, adminListings);
+    return;
+  }
+  if (target.dataset.adminRenew !== undefined) {
+    const id = String(target.dataset.adminRenew);
+    target.disabled = true;
+    try {
+      const nowIso = new Date().toISOString();
+      await backend.adminUpdateListing(id, { updated_at: nowIso, is_available: true });
+      const found = adminListings.find(i => String(i.id) === id);
+      if (found) { found.updated_at = nowIso; found.is_available = true; }
+      await refreshSharedListings();
+      render();
+    } catch (error) {
+      target.disabled = false;
+      showMessage("Action impossible", error.message);
+    }
+    return;
+  }
+  if (target.dataset.adminToggle !== undefined) {
+    const id = String(target.dataset.adminToggle);
+    const nextVal = target.dataset.nextAvailability === "true";
+    target.disabled = true;
+    try {
+      await backend.adminUpdateListing(id, { is_available: nextVal });
+      const found = adminListings.find(i => String(i.id) === id);
+      if (found) found.is_available = nextVal;
+      await refreshSharedListings();
+      render();
+    } catch (error) {
+      target.disabled = false;
+      showMessage("Action impossible", error.message);
+    }
+    return;
+  }
+  if (target.dataset.adminDelete !== undefined) {
+    const id = String(target.dataset.adminDelete);
+    if (!window.confirm("Supprimer définitivement cette annonce et ses médias ?")) return;
+    target.disabled = true;
+    try {
+      const item = adminListings.find(i => String(i.id) === id);
+      await backend.adminDeleteListing(id);
+      if (Array.isArray(item?.media) && item.media.length) {
+        try { await backend.deleteListingMedia(item.media.map(m => m.path).filter(Boolean)); } catch {}
+      }
+      adminListings = adminListings.filter(i => String(i.id) !== id);
+      listings = listings.filter(i => String(i.id) !== id);
+      render();
+    } catch (error) {
+      target.disabled = false;
+      showMessage("Suppression impossible", error.message);
+    }
+    return;
+  }
+  if (target.dataset.adminDeleteRequest !== undefined) {
+    const id = String(target.dataset.adminDeleteRequest);
+    if (!window.confirm("Supprimer cette demande ?")) return;
+    try {
+      await backend.adminDeleteRequest(id);
+      requests = requests.filter(r => String(r.id) !== id);
+      render();
+    } catch (error) {
+      showMessage("Suppression impossible", error.message);
+    }
     return;
   }
   if (target.dataset.toggleEquip !== undefined) {
@@ -1267,13 +1418,9 @@ document.addEventListener("click", async event => {
   if (target.dataset.applySearch !== undefined) {
     const s = savedSearches.find(entry => String(entry.id) === String(target.dataset.applySearch));
     if (!s) return;
-    query = s.query || "";
-    $("search").value = query;
-    typeFilter = s.typeFilter || "";
-    cityFilter = s.cityFilter || "";
-    maxPrice = s.maxPrice || "";
-    rateFilter = s.rateFilter || "";
-    directOnly = Boolean(s.directOnly);
+    query = s.query || ""; $("search").value = query;
+    typeFilter = s.typeFilter || ""; cityFilter = s.cityFilter || ""; maxPrice = s.maxPrice || "";
+    rateFilter = s.rateFilter || ""; directOnly = Boolean(s.directOnly);
     equipmentFilters = Array.isArray(s.equipmentFilters) ? [...s.equipmentFilters] : [];
     s.lastSeenAt = Date.now();
     save("ma-maison-saved-searches", savedSearches);
@@ -1288,14 +1435,9 @@ document.addEventListener("click", async event => {
   }
   if (target.dataset.compare !== undefined) {
     const id = String(target.dataset.compare);
-    if (compareIds.includes(id)) {
-      compareIds = compareIds.filter(x => x !== id);
-    } else if (compareIds.length >= 3) {
-      showMessage("Comparateur plein", "Vous pouvez comparer 3 logements maximum. Retirez-en un d’abord.");
-      return;
-    } else {
-      compareIds = [...compareIds, id];
-    }
+    if (compareIds.includes(id)) compareIds = compareIds.filter(x => x !== id);
+    else if (compareIds.length >= 3) { showMessage("Comparateur plein", "Vous pouvez comparer 3 logements maximum. Retirez-en un d’abord."); return; }
+    else compareIds = [...compareIds, id];
     save("ma-maison-compare", compareIds);
     if ($("detail-dialog").open) openListing(id);
     render();
@@ -1317,35 +1459,24 @@ document.addEventListener("click", async event => {
     render();
     return;
   }
-  if (target.dataset.open) {
-    openListing(target.dataset.open);
-    return;
-  }
+  if (target.dataset.open) { openListing(target.dataset.open); return; }
   if (target.dataset.deleteRequest) {
     const id = String(target.dataset.deleteRequest);
     try {
       await backend.deleteRequest(id);
       requests = requests.filter(r => String(r.id) !== id);
       render();
-    } catch (error) {
-      showMessage("Suppression impossible", error.message);
-    }
+    } catch (error) { showMessage("Suppression impossible", error.message); }
     return;
   }
   if (target.dataset.removeNewPhoto !== undefined) {
     const index = Number(target.dataset.removeNewPhoto);
-    if (index >= 0 && index < selectedPhotos.length) {
-      selectedPhotos.splice(index, 1);
-      renderNewPhotoPreviews();
-    }
+    if (index >= 0 && index < selectedPhotos.length) { selectedPhotos.splice(index, 1); renderNewPhotoPreviews(); }
     return;
   }
   if (target.dataset.replaceNewPhoto !== undefined) {
     const index = Number(target.dataset.replaceNewPhoto);
-    if (index >= 0 && index < selectedPhotos.length) {
-      pendingReplaceTarget = { kind: "new-photo", index };
-      $("replace-photo-input").click();
-    }
+    if (index >= 0 && index < selectedPhotos.length) { pendingReplaceTarget = { kind: "new-photo", index }; $("replace-photo-input").click(); }
     return;
   }
   if (target.dataset.replaceMedia !== undefined) {
@@ -1362,10 +1493,24 @@ document.addEventListener("click", async event => {
     const index = Number(target.dataset.removeMedia);
     const removed = existingMedia[index];
     if (removed) {
-      existingMedia.splice(index, 1);
-      removedMedia.push(removed);
-      renderExistingMedia();
-      renderNewPhotoPreviews();
+      existingMedia.splice(index, 1); removedMedia.push(removed);
+      renderExistingMedia(); renderNewPhotoPreviews();
+    }
+    return;
+  }
+  if (target.dataset.renew) {
+    const id = String(target.dataset.renew);
+    target.disabled = true;
+    try {
+      const nowIso = new Date().toISOString();
+      await backend.updateListing(id, { updated_at: nowIso, is_available: true });
+      const item = listings.find(entry => String(entry.id) === id);
+      if (item) { item.updated_at = nowIso; item.is_available = true; }
+      await refreshSharedListings();
+      showMessage("Annonce renouvelée", "Votre annonce est de nouveau visible pour 30 jours.");
+    } catch (error) {
+      target.disabled = false;
+      showMessage("Renouvellement impossible", error.message);
     }
     return;
   }
@@ -1373,13 +1518,10 @@ document.addEventListener("click", async event => {
     const id = String(target.dataset.availability);
     const nextAvailability = target.dataset.nextAvailability === "true";
     const item = listings.find(entry => String(entry.id) === id);
-    if (!item || !currentSession()) {
-      showMessage("Modification impossible", "Connecte-toi au compte propriétaire et réessaie.");
-      return;
-    }
+    if (!item || !currentSession()) { showMessage("Modification impossible", "Connecte-toi au compte propriétaire et réessaie."); return; }
     target.disabled = true;
     try {
-      await backend.updateListing(id, { is_available: nextAvailability });
+      await backend.updateListing(id, { is_available: nextAvailability, updated_at: new Date().toISOString() });
       item.is_available = nextAvailability;
       const row = target.closest(".account-listing");
       const label = row?.querySelector("span");
@@ -1388,10 +1530,7 @@ document.addEventListener("click", async event => {
       target.textContent = nextAvailability ? "Marquer loué" : "Remettre en location";
       target.disabled = false;
       render();
-    } catch (error) {
-      target.disabled = false;
-      showMessage("Statut non modifié", error.message);
-    }
+    } catch (error) { target.disabled = false; showMessage("Statut non modifié", error.message); }
     return;
   }
   if (target.dataset.editListing) {
@@ -1404,45 +1543,38 @@ document.addEventListener("click", async event => {
     const id = String(target.dataset.delete);
     try {
       if (hasBackend() && currentSession()) await backend.deleteListing(id);
-      else {
-        own = own.filter(item => String(item.id) !== id);
-        save("ma-maison-own", own);
-      }
+      else { own = own.filter(item => String(item.id) !== id); save("ma-maison-own", own); }
       listings = listings.filter(item => String(item.id) !== id);
       favorites = favorites.filter(value => value !== id);
       compareIds = compareIds.filter(value => value !== id);
-      save("ma-maison-favorites", favorites);
-      save("ma-maison-compare", compareIds);
+      save("ma-maison-favorites", favorites); save("ma-maison-compare", compareIds);
       target.closest(".account-listing")?.remove();
       render();
-    } catch (error) {
-      showMessage("Suppression impossible", error.message);
-    }
+    } catch (error) { showMessage("Suppression impossible", error.message); }
     return;
   }
 
   switch (target.dataset.action) {
-    case "toggle-direct":
-      directOnly = !directOnly;
+    case "open-admin":
+      tab = "admin";
+      adminFilter = "all";
+      adminQuery = "";
       render();
+      loadAdminData();
       break;
+    case "toggle-direct":
+      directOnly = !directOnly; render(); break;
     case "save-search": {
       const parts = [
-        typeFilter || "Logements",
-        cityFilter || "",
-        directOnly ? "Direct proprio" : "",
-        rateFilter === "day" ? "Par jour" : "",
-        maxPrice ? `≤ ${money(maxPrice)}` : "",
-        ...equipmentFilters,
-        query.trim() ? `"${query.trim()}"` : ""
+        typeFilter || "Logements", cityFilter || "", directOnly ? "Direct proprio" : "",
+        rateFilter === "day" ? "Par jour" : "", maxPrice ? `≤ ${money(maxPrice)}` : "",
+        ...equipmentFilters, query.trim() ? `"${query.trim()}"` : ""
       ].filter(Boolean);
       const label = parts.join(" · ");
       if (!savedSearches.some(s => s.label === label)) {
         savedSearches.unshift({
-          id: crypto.randomUUID(),
-          label, query, typeFilter, cityFilter, maxPrice, rateFilter, directOnly,
-          equipmentFilters: [...equipmentFilters],
-          lastSeenAt: Date.now()
+          id: crypto.randomUUID(), label, query, typeFilter, cityFilter, maxPrice, rateFilter, directOnly,
+          equipmentFilters: [...equipmentFilters], lastSeenAt: Date.now()
         });
         savedSearches = savedSearches.slice(0, 6);
         save("ma-maison-saved-searches", savedSearches);
@@ -1450,12 +1582,9 @@ document.addEventListener("click", async event => {
       showMessage("Recherche sauvegardée", `Vous retrouverez « ${label} » sur l’accueil avec les nouvelles annonces correspondantes.`);
       break;
     }
-    case "open-compare":
-      openCompareModal();
-      break;
+    case "open-compare": openCompareModal(); break;
     case "clear-compare":
-      compareIds = [];
-      save("ma-maison-compare", compareIds);
+      compareIds = []; save("ma-maison-compare", compareIds);
       if ($("message-dialog").open) $("message-dialog").close();
       render();
       break;
@@ -1466,21 +1595,12 @@ document.addEventListener("click", async event => {
       if (profile.phone) $("request-form").elements.phone.value = profile.phone;
       $("request-dialog").showModal();
       break;
-    case "close-request":
-      $("request-dialog").close();
-      break;
-    case "remove-new-video":
-      selectedVideo = null;
-      renderNewVideoPreview();
-      break;
-    case "replace-new-video":
-      pendingReplaceTarget = { kind: "new-video" };
-      $("replace-video-input").click();
-      break;
+    case "close-request": $("request-dialog").close(); break;
+    case "remove-new-video": selectedVideo = null; renderNewVideoPreview(); break;
+    case "replace-new-video": pendingReplaceTarget = { kind: "new-video" }; $("replace-video-input").click(); break;
     case "reset-filters":
       typeFilter = ""; cityFilter = ""; maxPrice = ""; rateFilter = ""; directOnly = false; equipmentFilters = []; query = "";
-      $("search").value = "";
-      render();
+      $("search").value = ""; render();
       break;
     case "locate-me":
       if (!navigator.geolocation) { showMessage("GPS indisponible", "La géolocalisation n’est pas prise en charge sur cet appareil."); break; }
@@ -1506,31 +1626,18 @@ document.addEventListener("click", async event => {
       $("publish-dialog").showModal();
       initLocationPicker();
       break;
-    case "close-publish":
-      $("publish-dialog").close();
-      resetPublishEditor();
-      break;
+    case "close-publish": $("publish-dialog").close(); resetPublishEditor(); break;
     case "clear-map-location":
-      $("publish-form").elements.latitude.value = "";
-      $("publish-form").elements.longitude.value = "";
+      $("publish-form").elements.latitude.value = ""; $("publish-form").elements.longitude.value = "";
       if (listingMarker && listingMap) { listingMap.removeLayer(listingMarker); listingMarker = null; }
       $("location-status").textContent = "Aucun emplacement choisi.";
       break;
-    case "close-auth":
-      $("auth-dialog").close();
-      pendingPublish = false;
-      pendingRequest = false;
-      break;
-    case "close-detail":
-      $("detail-dialog").close();
-      break;
-    case "close-message":
-      $("message-dialog").close();
-      break;
+    case "close-auth": $("auth-dialog").close(); pendingPublish = false; pendingRequest = false; break;
+    case "close-detail": $("detail-dialog").close(); break;
+    case "close-message": $("message-dialog").close(); break;
     case "install":
       if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
-        showMessage("Application installée", "Ma maison est déjà installée sur cet appareil.");
-        break;
+        showMessage("Application installée", "Ma maison est déjà installée sur cet appareil."); break;
       }
       if (installPrompt) {
         installPrompt.prompt();
@@ -1550,7 +1657,12 @@ document.addEventListener("click", async event => {
       $("auth-dialog").showModal();
       break;
     case "sign-out":
-      try { await backend.signOut(); render(); } catch (error) { showMessage("Déconnexion impossible", error.message); }
+      try {
+        await backend.signOut();
+        isAdmin = false; adminListings = [];
+        if (tab === "admin") tab = "account";
+        render();
+      } catch (error) { showMessage("Déconnexion impossible", error.message); }
       break;
     case "profile": {
       const avatar = safeProfileUrl(profile.avatar_url);
@@ -1572,8 +1684,7 @@ document.addEventListener("click", async event => {
         if (!file) return;
         if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
           showMessage("Photo non acceptée", "Choisis une image JPG, PNG ou WebP de 5 Mo maximum.");
-          event.target.value = "";
-          return;
+          event.target.value = ""; return;
         }
         if (profilePreviewUrl) URL.revokeObjectURL(profilePreviewUrl);
         profilePreviewUrl = URL.createObjectURL(file);
@@ -1592,16 +1703,9 @@ document.addEventListener("click", async event => {
         const data = new FormData(form);
         const submitButton = form.querySelector('button[type="submit"]');
         submitButton.disabled = true;
-        const next = {
-          name: String(data.get("name")).trim(),
-          phone: String(data.get("phone")).trim(),
-          avatar_url: profile.avatar_url || ""
-        };
+        const next = { name: String(data.get("name")).trim(), phone: String(data.get("phone")).trim(), avatar_url: profile.avatar_url || "" };
         try {
-          if (!hasBackend() || !currentSession()) {
-            showMessage("Connexion requise", "Connecte-toi d’abord pour enregistrer ton profil.");
-            return;
-          }
+          if (!hasBackend() || !currentSession()) { showMessage("Connexion requise", "Connecte-toi d’abord pour enregistrer ton profil."); return; }
           const rawFile = data.get("photo");
           if (rawFile instanceof File && rawFile.size > 0) {
             const compressed = await compressImage(rawFile);
@@ -1614,11 +1718,8 @@ document.addEventListener("click", async event => {
           save("ma-maison-profile", profile);
           $("message-dialog").close();
           render();
-        } catch (error) {
-          showMessage("Profil non enregistré", error.message);
-        } finally {
-          submitButton.disabled = false;
-        }
+        } catch (error) { showMessage("Profil non enregistré", error.message); }
+        finally { submitButton.disabled = false; }
       });
       break;
     }
@@ -1627,19 +1728,27 @@ document.addEventListener("click", async event => {
         const items = hasBackend() && currentSession() ? await backend.getMyListings() : own;
         listings = [...items, ...listings.filter(listing => !items.some(item => String(item.id) === String(listing.id)))];
         $("message-content").innerHTML = `<h2>Mes annonces</h2>${items.length
-          ? items.map(item => `<div class="account-listing">
-              <span><strong>${escapeHTML(item.title)}</strong> — ${money(item.price)} ${getRateUnit(item)}${item.is_available === false ? " · Loué" : ""}</span>
-              <div class="listing-actions">
-                <button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available === false}">${item.is_available === false ? "Remettre en location" : "Marquer loué"}</button>
-                <button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button>
-                <button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button>
-              </div>
-            </div>`).join("")
+          ? items.map(item => {
+              const expired = isListingExpired(item);
+              const daysLeft = getDaysLeft(item);
+              const statusNote = item.is_available === false
+                ? " · Loué"
+                : expired
+                  ? " · Expirée (>30j)"
+                  : ` · Expire dans ${daysLeft}j`;
+              return `<div class="account-listing">
+                <span><strong>${escapeHTML(item.title)}</strong> — ${money(item.price)} ${getRateUnit(item)}${statusNote}</span>
+                <div class="listing-actions">
+                  ${(expired || daysLeft <= 10) ? `<button class="btn" data-renew="${escapeHTML(item.id)}">Renouveler 30j</button>` : ""}
+                  <button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available === false}">${item.is_available === false ? "Remettre en location" : "Marquer loué"}</button>
+                  <button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button>
+                  <button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button>
+                </div>
+              </div>`;
+            }).join("")
           : "<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" type="button" data-action="close-message">Fermer</button>`;
         $("message-dialog").showModal();
-      } catch (error) {
-        showMessage("Annonces indisponibles", error.message);
-      }
+      } catch (error) { showMessage("Annonces indisponibles", error.message); }
       break;
     case "received-visits":
       try {
@@ -1660,9 +1769,7 @@ document.addEventListener("click", async event => {
             }).join("")
           : "<p>Aucune demande pour vos annonces.</p>"}<button class="ghost" type="button" data-action="close-message">Fermer</button>`;
         $("message-dialog").showModal();
-      } catch (error) {
-        showMessage("Demandes indisponibles", error.message);
-      }
+      } catch (error) { showMessage("Demandes indisponibles", error.message); }
       break;
     case "erase":
       if (window.confirm("Effacer vos annonces locales, favoris, comparateur, recherches, profil et demandes de visite de cet appareil ?")) {
@@ -1680,12 +1787,14 @@ document.addEventListener("click", async event => {
       break;
     }
     case "poster": {
-      const item = listings.find(entry => String(entry.id) === String(target.dataset.id));
+      const item = listings.find(entry => String(entry.id) === String(target.dataset.id))
+        || adminListings.find(entry => String(entry.id) === String(target.dataset.id));
       if (item) await generateWhatsAppPoster(item);
       break;
     }
     case "share": {
-      const item = listings.find(entry => String(entry.id) === String(target.dataset.id));
+      const item = listings.find(entry => String(entry.id) === String(target.dataset.id))
+        || adminListings.find(entry => String(entry.id) === String(target.dataset.id));
       if (!item) break;
       const shareUrl = buildShareUrl(item.id);
       const caution = getCautionValue(item);
@@ -1714,6 +1823,16 @@ document.addEventListener("change", event => {
   if (event.target.id === "rate-filter") { rateFilter = event.target.value; render(); }
   if (event.target.id === "sort-filter") { sort = event.target.value; render(); }
   if (event.target.name === "rate_period") { updatePriceLabel(); updateEntryTotalPreview(); }
+});
+
+document.addEventListener("input", event => {
+  if (event.target.id === "admin-search") {
+    adminQuery = event.target.value;
+    const pos = event.target.selectionStart;
+    render();
+    const box = $("admin-search");
+    if (box) { box.focus(); try { box.setSelectionRange(pos, pos); } catch {} }
+  }
 });
 
 $("publish-form").elements.price.addEventListener("input", updateEntryTotalPreview);
@@ -1837,7 +1956,7 @@ function openListingEditor(item) {
   existingMedia = Array.isArray(item.media) ? [...item.media] : [];
   removedMedia = []; selectedPhotos = []; selectedVideo = null; pendingReplaceTarget = null;
   const form = $("publish-form");
-  for (const name of ["title", "type", "city", "district", "price", "area", "rooms", "phone"]) {
+  for (const name of ["title", "type", "city", "district", "price", "area", "rooms", "phone", "description"]) {
     form.elements[name].value = item[name] ?? "";
   }
   form.elements.publisher_type.value = getPublisherType(item) || "direct";
@@ -1947,6 +2066,7 @@ $("auth-form").addEventListener("submit", async event => {
     render();
     if (pendingPublish) { pendingPublish = false; $("publish-dialog").showModal(); initLocationPicker(); }
     else if (pendingRequest) { pendingRequest = false; $("request-form").reset(); $("request-dialog").showModal(); }
+    await refreshAdminStatus();
     await refreshRemoteProfile();
     await refreshSharedListings();
   } catch (error) {
@@ -1993,6 +2113,7 @@ $("publish-form").addEventListener("submit", async event => {
   const data = new FormData(form);
   const digits = normalizeCIPhone(data.get("phone"));
   const title = String(data.get("title")).trim();
+  const description = String(data.get("description") || "").trim();
   const ratePeriod = String(data.get("rate_period") || "month");
   const caution = String(data.get("caution") || "").trim();
   const publisherType = String(data.get("publisher_type") || "direct");
@@ -2017,12 +2138,13 @@ $("publish-form").addEventListener("submit", async event => {
   const latitude = String(data.get("latitude") || "");
   const longitude = String(data.get("longitude") || "");
   const coordinates = latitude && longitude ? { latitude: Number(latitude), longitude: Number(longitude) } : { latitude: null, longitude: null };
+  const nowIso = new Date().toISOString();
 
   const item = {
-    id: listingId, owner_id: ownerId, title, type: data.get("type"),
+    id: listingId, owner_id: ownerId, title, description, type: data.get("type"),
     city: String(data.get("city")).trim(), district: String(data.get("district")).trim(),
     price: Number(data.get("price")), area: Number(data.get("area")), rooms: Number(data.get("rooms")),
-    phone: digits, ...coordinates,
+    phone: digits, ...coordinates, updated_at: nowIso,
     tags: buildListingTags(editingListing?.tags, ratePeriod, caution, selectedEquipment, publisherType, visitFee),
     media: [...existingMedia]
   };
@@ -2050,9 +2172,9 @@ $("publish-form").addEventListener("submit", async event => {
     $("publish-status").textContent = "Enregistrement de l’annonce…";
     if (editingListing) {
       await backend.updateListing(listingId, {
-        title: item.title, type: item.type, city: item.city, district: item.district,
+        title: item.title, description: item.description, type: item.type, city: item.city, district: item.district,
         price: item.price, area: item.area, rooms: item.rooms, phone: item.phone,
-        latitude: item.latitude, longitude: item.longitude, tags: item.tags, media: item.media
+        latitude: item.latitude, longitude: item.longitude, tags: item.tags, media: item.media, updated_at: nowIso
       });
     } else {
       await backend.createListing(item);
@@ -2101,6 +2223,41 @@ function maybeOpenSharedListing() {
   if (!sharedListingId) return;
   const found = listings.find(entry => String(entry.id) === String(sharedListingId));
   if (found) { sharedListingOpened = true; openListing(found.id); }
+}
+
+async function refreshAdminStatus() {
+  if (!hasBackend() || !currentSession() || typeof backend.checkIsAdmin !== "function") {
+    isAdmin = false;
+    return;
+  }
+  try {
+    isAdmin = await backend.checkIsAdmin();
+    if (tab === "account") render();
+  } catch {
+    isAdmin = false;
+  }
+}
+
+async function loadAdminData() {
+  if (!isAdmin || !hasBackend()) return;
+  isLoadingAdmin = true;
+  adminError = "";
+  render();
+  try {
+    const [allItems, allRequests] = await Promise.all([
+      backend.adminGetAllListings(),
+      backend.getRequests().catch(() => [])
+    ]);
+    adminListings = Array.isArray(allItems)
+      ? allItems.map(item => ({ ...item, id: String(item.id), emoji: EMOJIS[item.type] || "🏠" }))
+      : [];
+    if (Array.isArray(allRequests)) requests = allRequests;
+  } catch (error) {
+    adminError = error?.message || "Erreur lors du chargement admin.";
+  } finally {
+    isLoadingAdmin = false;
+    if (tab === "admin") render();
+  }
 }
 
 async function refreshOwnerProfiles(items) {
@@ -2171,9 +2328,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 if (hasBackend()) {
   if (typeof backend.verifyEmailLink === "function") {
     backend.verifyEmailLink()
-      .then(async () => { await refreshRemoteProfile(); await refreshSharedListings(); })
+      .then(async () => { await refreshAdminStatus(); await refreshRemoteProfile(); await refreshSharedListings(); })
       .catch(error => { isLoadingListings = false; remoteError = error?.message || "Erreur de vérification"; render(); });
   } else {
+    refreshAdminStatus();
     refreshRemoteProfile();
     refreshSharedListings();
   }
@@ -2181,4 +2339,3 @@ if (hasBackend()) {
 </script>
 </body>
 </html>
-```
