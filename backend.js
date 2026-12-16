@@ -97,6 +97,7 @@
     if (fragment.get("error_description")) throw new Error(fragment.get("error_description"));
     const accessToken = fragment.get("access_token");
     const refreshToken = fragment.get("refresh_token");
+    const fragmentType = fragment.get("type") || "";
     if (accessToken && refreshToken) {
       const response = await fetch(`${baseUrl}/auth/v1/user`, {
         headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` }
@@ -112,14 +113,14 @@
       });
       url.hash = "";
       window.history.replaceState({}, "", url);
-      return true;
+      return fragmentType === "recovery" ? "recovery" : true;
     }
-    if (!tokenHash || type !== "signup") return false;
+    if (!tokenHash || (type !== "signup" && type !== "recovery")) return false;
     await authenticate("verify", { token_hash: tokenHash, type });
     url.searchParams.delete("token_hash");
     url.searchParams.delete("type");
     window.history.replaceState({}, "", url);
-    return true;
+    return type === "recovery" ? "recovery" : true;
   }
 
   window.MaMaisonBackend = {
@@ -128,9 +129,25 @@
     signUp: (email, password) => authenticate("signup", {
       email,
       password,
-      options: { emailRedirectTo: window.location.href }
+      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
     }),
     signIn: (email, password) => authenticate("token?grant_type=password", { email, password }),
+    async resetPasswordForEmail(email) {
+      if (!isConfigured()) throw new Error("La connexion à la base de données n’est pas encore configurée.");
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const response = await fetch(`${baseUrl}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+        method: "POST",
+        headers: { apikey: anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+      });
+      const data = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageFor(response, data));
+      return true;
+    },
+    updatePassword: password => send("/auth/v1/user", {
+      method: "PUT",
+      body: { password }
+    }),
     verifyEmailLink,
     async signOut() {
       try {
