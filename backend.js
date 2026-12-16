@@ -142,6 +142,12 @@
     getListings: () => send("/rest/v1/listings?select=*&is_available=eq.true&order=created_at.desc"),
     getMyListings: () => send(`/rest/v1/listings?select=*&owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`),
     getProfile: () => send(`/rest/v1/profiles?select=name,phone,avatar_url&id=eq.${encodeURIComponent(session.user.id)}&limit=1`),
+    async getPublicProfiles(ids) {
+      const unique = [...new Set((ids || []).filter(Boolean))];
+      if (!unique.length) return [];
+      const filter = unique.map(id => encodeURIComponent(id)).join(",");
+      return send(`/rest/v1/profiles?select=id,name,avatar_url&id=in.(${filter})`);
+    },
     saveProfile: profile => send("/rest/v1/profiles",
       { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: { ...profile, id: session.user.id, updated_at: new Date().toISOString() } }),
     async uploadProfilePhoto(ownerId, file) {
@@ -149,16 +155,22 @@
       if (file.size > 2 * 1024 * 1024) throw new Error("La photo ne doit pas dépasser 2 Mo.");
       const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       const path = `${ownerId}/avatar.${extension}`;
-      const response = await fetch(`${baseUrl}/storage/v1/object/profile-photos/${encodeURI(path)}?upsert=true`, {
-        method: "PUT",
+      const upload = () => fetch(`${baseUrl}/storage/v1/object/profile-photos/${encodeURI(path)}`, {
+        method: "POST",
         headers: {
           apikey: anonKey,
           Authorization: `Bearer ${session?.access_token || anonKey}`,
           "Content-Type": file.type,
+          "x-upsert": "true",
           "cache-control": "3600"
         },
         body: file
       });
+      let response = await upload();
+      if (response.status === 401 && session?.refresh_token) {
+        await refreshSession();
+        response = await upload();
+      }
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(messageFor(response, data));
       return {
@@ -175,7 +187,7 @@
     ),
     async uploadListingMedia(ownerId, listingId, file) {
       const path = `${ownerId}/${listingId}/${crypto.randomUUID()}`;
-      const response = await fetch(`${baseUrl}/storage/v1/object/listing-media/${path}`, {
+      const upload = () => fetch(`${baseUrl}/storage/v1/object/listing-media/${path}`, {
         method: "POST",
         headers: {
           apikey: anonKey,
@@ -185,6 +197,11 @@
         },
         body: file
       });
+      let response = await upload();
+      if (response.status === 401 && session?.refresh_token) {
+        await refreshSession();
+        response = await upload();
+      }
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(messageFor(response, data));
       return {
@@ -203,6 +220,11 @@
     createVisit: visit => send("/rest/v1/visits", {
       method: "POST", headers: { Prefer: "return=minimal" }, body: visit
     }),
-    getReceivedVisits: () => send(`/rest/v1/visits?select=id,name,email,visit_date,listing:listings!inner(title,owner_id)&listing.owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`)
+    getReceivedVisits: () => send(`/rest/v1/visits?select=id,name,email,visit_date,listing:listings!inner(title,owner_id)&listing.owner_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`),
+    getRequests: () => send("/rest/v1/requests?select=*&order=created_at.desc"),
+    createRequest: req => send("/rest/v1/requests", {
+      method: "POST", headers: { Prefer: "return=representation" }, body: req
+    }),
+    deleteRequest: id => send(`/rest/v1/requests?id=eq.${encodeURIComponent(id)}&requester_id=eq.${encodeURIComponent(session.user.id)}`, { method: "DELETE" })
   };
 })();
