@@ -225,6 +225,17 @@
     createRequest: req => send("/rest/v1/requests", {
       method: "POST", headers: { Prefer: "return=representation" }, body: req
     }),
-    deleteRequest: id => send(`/rest/v1/requests?id=eq.${encodeURIComponent(id)}&requester_id=eq.${encodeURIComponent(session.user.id)}`, { method: "DELETE" })
+    deleteRequest: id => send(`/rest/v1/requests?id=eq.${encodeURIComponent(id)}&requester_id=eq.${encodeURIComponent(session.user.id)}`, { method: "DELETE" }),
+    async checkIsAdmin() {
+      if (!session?.user?.id) return false;
+      const rows = await send(`/rest/v1/app_admins?select=user_id&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`);
+      return Array.isArray(rows) && rows.length > 0;
+    },
+    adminGetAllListings: () => send("/rest/v1/listings?select=*&order=created_at.desc"),
+    adminUpdateListing: (id, patch) => send(`/rest/v1/listings?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH", body: patch
+    }),
+    adminDeleteListing: id => send(`/rest/v1/listings?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" }),
+    adminDeleteRequest: id => send(`/rest/v1/requests?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" })
   };
 })();
