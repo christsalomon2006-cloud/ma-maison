@@ -96,7 +96,7 @@ function showMessage(title,text){$("message-content").innerHTML=`<h2>${escapeHTM
 function safeMediaUrl(entry){try{const url=new URL(entry.url);return url.protocol==="https:"?url.href:""}catch{return""}}
 function hasCoordinates(item){return Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude))&&Number(item.latitude)>=4.2&&Number(item.latitude)<=10.8&&Number(item.longitude)>=-8.7&&Number(item.longitude)<=-2.4}
 function safeProfileUrl(url){try{const parsed=new URL(url||"");return parsed.protocol==="https:"?parsed.href:""}catch{return""}}
-function card(item){const isFav=favorites.includes(String(item.id)),cover=(item.media||[]).find(entry=>entry.type==="image"&&safeMediaUrl(entry));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}">${cover?`<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`:`<span aria-hidden="true">${escapeHTML(item.emoji\vert{}\vert{}"🏠")}</span>`}<button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${(item.tags\vert{}\vert{}[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
+function card(item){const isFav=favorites.includes(String(item.id)),cover=(item.media||[]).find(entry=>entry.type==="image"&&safeMediaUrl(entry));return `<article class="card"><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}">${cover?`<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`:`<span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span>`}<button class="fav" data-favorite="${escapeHTML(item.id)}" aria-pressed="${isFav}" aria-label="${isFav?"Retirer des":"Ajouter aux"} favoris">${isFav?"♥":"♡"}</button></div><div class="body"><div class="price">${money(item.price)} <small>/mois</small></div><h3>${escapeHTML(item.title)}</h3><div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²</div><div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><button class="btn" data-open="${escapeHTML(item.id)}">Voir le logement</button></div></article>`}
 function filtered(){const q=query.trim().toLocaleLowerCase("fr");return listings.filter(item=>(!q||`${item.title} ${item.type} ${item.city} ${item.district}`.toLocaleLowerCase("fr").includes(q))&&(!typeFilter||item.type===typeFilter)&&(!cityFilter||item.city===cityFilter)&&(!maxPrice||item.price<=Number(maxPrice))).sort((a,b)=>sort==="price"?a.price-b.price:sort==="price-desc"?b.price-a.price:b.area-a.area)}
 function render(){
  if(resultsMap){resultsMap.remove();resultsMap=null}
@@ -173,7 +173,7 @@ function initLocationPicker(item=null){
 function openListing(id){
  const item=listings.find(entry=>String(entry.id)===String(id));if(!item)return;
  const accountRequired=backend.isConfigured();
- $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p>${item.media?.length?`<div class="media-gallery">${item.media.map(entry=>{const url=safeMediaUrl(entry);if(!url)return"";return entry.type==="video"?`<video src="${escapeHTML(url)}" controls preload="metadata" aria-label="Vidéo de ${escapeHTML(item.title)}"></video>`:`<img src="${escapeHTML(url)}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`}).join("")}</div>`:""}<div class="tags">${(item.tags\vert{}\vert{}[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district},${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a><button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button><form id="visit-form"><h3>Demander une visite</h3><p class="muted">${accountRequired?"Connectez-vous pour transmettre la demande au propriétaire.":"La demande reste enregistrée uniquement sur cet appareil."}</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`;
+ $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p>${item.media?.length?`<div class="media-gallery">${item.media.map(entry=>{const url=safeMediaUrl(entry);if(!url)return"";return entry.type==="video"?`<video src="${escapeHTML(url)}" controls preload="metadata" aria-label="Vidéo de ${escapeHTML(item.title)}"></video>`:`<img src="${escapeHTML(url)}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`}).join("")}</div>`:""}<div class="tags">${(item.tags||[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district}, ${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a><button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button><form id="visit-form"><h3>Demander une visite</h3><p class="muted">${accountRequired?"Connectez-vous pour transmettre la demande au propriétaire.":"La demande reste enregistrée uniquement sur cet appareil."}</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`;
  $("detail-dialog").showModal();
  $("visit-form").addEventListener("submit",async event=>{
   event.preventDefault();const form=new FormData(event.currentTarget);
@@ -198,4 +198,241 @@ document.addEventListener("click",async event=>{
   return;
  }
  if(target.dataset.availability){
-  const id=String(target.dataset.
+  const id=String(target.dataset.availability),nextAvailability=target.dataset.nextAvailability==="true";
+  const item=listings.find(entry=>String(entry.id)===id);
+  if(!item||!backend.session()){showMessage("Modification impossible","Connecte-toi au compte propriétaire et réessaie.");return}
+  target.disabled=true;
+  try{
+   await backend.updateListing(id,{is_available:nextAvailability});
+   item.is_available=nextAvailability;
+   const row=target.closest(".account-row"),label=row?.querySelector("span");
+   if(label)label.innerHTML=`${escapeHTML(item.title)} — ${money(item.price)}${nextAvailability?"":" · Loué"}`;
+   target.dataset.nextAvailability=String(!nextAvailability);
+   target.textContent=nextAvailability?"Marquer loué":"Remettre en location";
+   target.disabled=false;
+  }catch(error){target.disabled=false;showMessage("Statut non modifié",error.message)}
+  return;
+ }
+ if(target.dataset.editListing){
+  const item=listings.find(entry=>String(entry.id)===String(target.dataset.editListing));
+  if(item)openListingEditor(item);else showMessage("Annonce introuvable","Actualise la liste des annonces et réessaie.");
+  return;
+ }
+ if(target.dataset.delete){
+  const id=String(target.dataset.delete);
+  try{
+   if(backend.isConfigured()&&backend.session())await backend.deleteListing(id);
+   else{own=own.filter(item=>String(item.id)!==id);save("ma-maison-own",own)}
+   listings=listings.filter(item=>String(item.id)!==id);favorites=favorites.filter(value=>value!==id);save("ma-maison-favorites",favorites);target.parentElement.remove();
+  }catch(error){showMessage("Suppression impossible",error.message)}
+  return;
+ }
+ switch(target.dataset.action){
+  case"publish":
+   if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase avant de publier des annonces partagées. Consultez le fichier README du projet.");break}
+   if(!backend.session()){pendingPublish=true;$("auth-dialog").showModal();break}
+   resetPublishEditor();
+   $("publish-dialog").showModal();initLocationPicker();break;
+  case"close-publish":$("publish-dialog").close();resetPublishEditor();break;
+  case"clear-map-location":
+   $("publish-form").elements.latitude.value="";$("publish-form").elements.longitude.value="";
+   if(listingMarker&&listingMap){listingMap.removeLayer(listingMarker);listingMarker=null}
+   $("location-status").textContent="Aucun emplacement choisi.";
+   break;
+  case"close-auth":$("auth-dialog").close();pendingPublish=false;break;
+  case"close-detail":$("detail-dialog").close();break;
+  case"close-message":$("message-dialog").close();break;
+  case"install":
+   if(window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true){showMessage("Application installée","Ma maison est déjà installée sur cet appareil.");break}
+   if(installPrompt){
+    installPrompt.prompt();
+    const choice=await installPrompt.userChoice;installPrompt=null;if(choice.outcome==="accepted")showMessage("Installation lancée","Ma maison est en cours d’ajout à ton téléphone.");
+    break;
+   }
+   if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream)showMessage("Installer sur iPhone ou iPad","Ouvre cette page dans Safari, touche le bouton Partager, puis « Sur l’écran d’accueil ».");
+   else showMessage("Installer Ma maison","Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+   break;
+  case"auth":
+   if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase à partir des instructions du README avant de créer un compte.");break}
+   $("auth-dialog").showModal();break;
+  case"sign-out":
+   try{await backend.signOut();render()}catch(error){showMessage("Déconnexion impossible",error.message)}
+   break;
+  case"profile":
+   {const avatar=safeProfileUrl(profile.avatar_url);
+   $("message-content").innerHTML=`<h2>Mon profil</h2><form id="profile-form" class="dialog-body">${avatar?`<img id="profile-photo-preview" class="profile-preview" src="${escapeHTML(avatar)}" alt="Photo de profil">`:`<div id="profile-photo-preview" class="profile-preview avatar-placeholder">${escapeHTML((profile.name||"M").slice(0,1).toUpperCase())}</div>`}<label>Photo de profil (2 Mo maximum)<input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG ou WebP</small></label><label>Prénom<input name="name" maxlength="40" value="${escapeHTML(profile.name)}"></label><label>Téléphone<input name="phone" type="tel" maxlength="30" value="${escapeHTML(profile.phone)}"></label><button class="btn" type="submit">Enregistrer</button><button class="ghost" type="button" data-action="close-message">Annuler</button></form>`;$("message-dialog").showModal();
+   $("profile-photo").addEventListener("change",event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){showMessage("Photo non acceptée","Choisis une image JPG, PNG ou WebP de 2 Mo maximum.");event.target.value="";return}
+    const preview=$("profile-photo-preview"),url=URL.createObjectURL(file);
+    if(preview.tagName==="IMG"){preview.src=url}else{preview.replaceWith(Object.assign(document.createElement("img"),{id:"profile-photo-preview",className:"profile-preview",src:url,alt:"Aperçu de la photo de profil"}))}
+   });
+   $("profile-form").addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,data=new FormData(form);const submitButton=form.querySelector('button[type="submit"]');submitButton.disabled=true;
+    const next={name:String(data.get("name")).trim(),phone:String(data.get("phone")).trim(),avatar_url:profile.avatar_url||""};
+    try{
+     if(!backend.isConfigured()||!backend.session()){showMessage("Connexion requise","Connecte-toi d’abord pour enregistrer ton profil.");return}
+     const file=data.get("photo");
+     if(file instanceof File&&file.size>0){const uploaded=await backend.uploadProfilePhoto(backend.session().user.id,file);next.avatar_url=uploaded.url+"?v="+Date.now()}
+     await backend.saveProfile(next);
+     profile=next;save("ma-maison-profile",profile);$("message-dialog").close();render();
+    }catch(error){showMessage("Profil non enregistré",error.message)}
+    finally{submitButton.disabled=false}
+   });}
+   break;
+  case"my-listings":
+   try{
+    const items=backend.isConfigured()&&backend.session()?await backend.getMyListings():own;
+    listings=[...items,...listings.filter(listing=>!items.some(item=>String(item.id)===String(listing.id)))];
+    $("message-content").innerHTML=`<h2>Mes annonces</h2>${items.length?items.map(item=>`<div class="account-row"><span>${escapeHTML(item.title)} — ${money(item.price)}${item.is_available===false?' · Loué':''}</span><button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available===false}">${item.is_available===false?"Remettre en location":"Marquer loué"}</button><button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button><button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button></div>`).join(""):"<p>Vous n’avez publié aucune annonce.</p>"}<button class="ghost" type="button" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
+   }catch(error){showMessage("Annonces indisponibles",error.message)}
+   break;
+  case"received-visits":
+   try{
+    const visits=await backend.getReceivedVisits();
+    $("message-content").innerHTML=`<h2>Demandes reçues</h2>${visits.length?visits.map(visit=>`<div class="success"><b>${escapeHTML(visit.listing.title)}</b><br>${escapeHTML(visit.name)} — ${escapeHTML(visit.email)}<br>Visite souhaitée le ${escapeHTML(visit.visit_date)}</div>`).join(""):"<p>Aucune demande pour vos annonces.</p>"}<button class="ghost" type="button" data-action="close-message">Fermer</button>`;$("message-dialog").showModal();
+   }catch(error){showMessage("Demandes indisponibles",error.message)}
+   break;
+  case"erase":if(window.confirm("Effacer vos annonces locales, favoris, profil et demandes de visite de cet appareil ?")){["ma-maison-own","ma-maison-favorites","ma-maison-profile","ma-maison-visits"].forEach(key=>localStorage.removeItem(key));own=[];favorites=[];profile={name:"",phone:"",avatar_url:""};if(backend.isConfigured())refreshSharedListings();else{listings=[];render()} }break;
+  case"theme":{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("ma-maison-theme",dark?"dark":"light");break}
+  case"share":{
+   const item=listings.find(entry=>String(entry.id)===String(target.dataset.id));
+   if(!item)break;
+   const shareUrl=`${window.location.origin}${window.location.pathname}?listing=${encodeURIComponent(item.id)}`;
+   const shareText=`${item.title} — ${money(item.price)}, ${item.district}, ${item.city}`;
+   if(navigator.share){navigator.share({title:item.title,text:shareText,url:shareUrl}).catch(()=>{})}
+   else{showMessage("Partager l’annonce",`${shareText} — ${shareUrl}`)}
+   break;
+  }
+ }
+});
+document.addEventListener("change",event=>{if(event.target.id==="city-filter"){cityFilter=event.target.value;render()}if(event.target.id==="price-filter"){maxPrice=event.target.value;render()}if(event.target.id==="sort-filter"){sort=event.target.value;render()}});
+$("search").addEventListener("input",event=>{query=event.target.value;navigate("list")});
+function previewFiles(inputId,previewId){
+ previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];
+ const files=Array.from($(inputId).files||[]),preview=$(previewId);
+ preview.innerHTML=files.map(file=>{
+  const url=URL.createObjectURL(file);previewUrls.push(url);
+  const element=file.type.startsWith("video/")?`<video src="${url}" muted></video>`:`<img src="${url}" alt="">`;
+  return `<div class="media-item">${element}<small>${escapeHTML(file.name)}</small></div>`;
+ }).join("");
+}
+function renderExistingMedia(){
+ const section=$("existing-media-section"),container=$("existing-media");
+ section.hidden=!editingListing;
+ container.innerHTML=editingListing?existingMedia.map((entry,index)=>{
+  const url=safeMediaUrl(entry);if(!url)return"";
+  const preview=entry.type==="video"?`<video src="${escapeHTML(url)}" muted></video>`:`<img src="${escapeHTML(url)}" alt="">`;
+  return `<div class="media-item">${preview}<button class="ghost" type="button" data-remove-media="${index}">Retirer</button></div>`;
+ }).join(""):"";
+}
+function resetPublishEditor(){
+ $("publish-form").reset();previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];
+ $("photo-preview").innerHTML="";$("video-preview").innerHTML="";$("publish-status").textContent="";
+ $("publish-heading").textContent="Publier une annonce";$("publish-submit").textContent="Enregistrer l’annonce";
+ if(listingMap){listingMap.remove();listingMap=null;listingMarker=null}
+ editingListing=null;existingMedia=[];removedMedia=[];renderExistingMedia();
+}
+$("publish-dialog").addEventListener("close",resetPublishEditor);
+$("publish-dialog").addEventListener("cancel",event=>{if($("publish-submit").disabled)event.preventDefault()});
+function openListingEditor(item){
+ if(!backend.session()||String(item.owner_id)!==String(backend.session().user.id)){showMessage("Modification impossible","Seul le propriétaire connecté peut modifier cette annonce.");return}
+ editingListing=item;existingMedia=Array.isArray(item.media)?[...item.media]:[];removedMedia=[];
+ const form=$("publish-form");
+ for(const name of ["title","type","city","district","price","area","rooms","phone"])form.elements[name].value=item[name]??"";
+ $("publish-heading").textContent="Modifier l’annonce";$("publish-submit").textContent="Enregistrer les modifications";
+ $("publish-status").textContent="";$("photo-preview").innerHTML="";$("video-preview").innerHTML="";
+ $("listing-photos").value="";$("listing-video").value="";renderExistingMedia();
+ $("publish-dialog").showModal();initLocationPicker(item);
+ $("message-dialog").close();
+}
+$("listing-photos").addEventListener("change",()=>previewFiles("listing-photos","photo-preview"));
+$("listing-video").addEventListener("change",()=>previewFiles("listing-video","video-preview"));
+$("auth-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!backend.isConfigured()){showMessage("Base de données à connecter","Configurez Supabase avant de créer un compte.");return}
+ const form=new FormData(event.currentTarget),mode=event.submitter?.value;
+ try{
+  if(mode==="signup"){
+   await backend.signUp(String(form.get("email")).trim(),String(form.get("password")));
+   if(!backend.session()){$("auth-dialog").close();pendingPublish=false;showMessage("Vérifiez votre e-mail","Votre compte est créé. Ouvrez le lien de confirmation reçu par e-mail pour vous connecter.");return}
+  }else await backend.signIn(String(form.get("email")).trim(),String(form.get("password")));
+  $("auth-dialog").close();render();
+  if(pendingPublish){pendingPublish=false;$("publish-dialog").showModal();initLocationPicker()}
+  await refreshRemoteProfile();
+  await refreshSharedListings();
+ }catch(error){showMessage("Connexion impossible",error.message)}
+});
+$("publish-form").addEventListener("submit",async event=>{
+ event.preventDefault();const form=event.currentTarget;const data=new FormData(form);const rawPhone=String(data.get("phone")).replace(/[^\d+]/g,"").replace(/^00/,"+");const digits=rawPhone.replace(/\D/g,"");
+ const title=String(data.get("title")).trim();
+ const photos=Array.from($("listing-photos").files||[]),videos=Array.from($("listing-video").files||[]);
+ const retainedPhotos=existingMedia.filter(entry=>entry.type==="image").length,retainedVideos=existingMedia.filter(entry=>entry.type==="video").length;
+ if(title.length<4||title.length>60){showMessage("Titre invalide","Le titre doit contenir entre 4 et 60 caractères.");return}
+ if(digits.length<10||digits.length>15){showMessage("Numéro WhatsApp invalide","Saisissez un numéro avec son indicatif international, par exemple +225 07 00 00 00 00.");return}
+ if(retainedPhotos+photos.length>MAX_PHOTOS){showMessage("Trop de photos",`Une annonce peut contenir ${MAX_PHOTOS} photos maximum, y compris celles déjà conservées.`);return}
+ if(photos.some(file=>!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>MAX_PHOTO_BYTES)){showMessage("Photo non acceptée","Chaque photo doit être au format JPG, PNG ou WebP et ne pas dépasser 10 Mo.");return}
+ if(retainedVideos+videos.length>1||videos.some(file=>!["video/mp4","video/webm","video/quicktime"].includes(file.type)||file.size>MAX_VIDEO_BYTES)){showMessage("Vidéo non acceptée","Une annonce peut contenir une seule vidéo MP4, WebM ou MOV de 100 Mo maximum. Retire d’abord la vidéo existante pour la remplacer.");return}
+ if(!backend.isConfigured()||!backend.session()){showMessage("Connexion requise","Connectez la base de données puis connectez-vous pour publier une annonce.");return}
+ const ownerId=backend.session().user.id,listingId=editingListing?.id||crypto.randomUUID(),uploaded=[];
+ const latitude=String(data.get("latitude")||""),longitude=String(data.get("longitude")||"");
+ const coordinates=latitude&&longitude?{latitude:Number(latitude),longitude:Number(longitude)}:{latitude:null,longitude:null};
+ const item={id:listingId,owner_id:ownerId,title,type:data.get("type"),city:String(data.get("city")).trim(),district:String(data.get("district")).trim(),price:Number(data.get("price")),area:Number(data.get("area")),rooms:Number(data.get("rooms")),phone:digits,...coordinates,tags:editingListing?.tags||["Annonce récente"],media:[...existingMedia]};
+ $("publish-submit").disabled=true;$("publish-cancel").disabled=true;
+ try{
+  const files=[...photos,...videos];
+  for(let index=0;index<files.length;index++){
+   $("publish-status").textContent=`Téléversement des médias ${index+1}/${files.length}…`;
+   const entry=await backend.uploadListingMedia(ownerId,listingId,files[index]);uploaded.push(entry);item.media.push(entry);
+  }
+  $("publish-status").textContent="Enregistrement de l’annonce…";
+  if(editingListing)await backend.updateListing(listingId,{title:item.title,type:item.type,city:item.city,district:item.district,price:item.price,area:item.area,rooms:item.rooms,phone:item.phone,latitude:item.latitude,longitude:item.longitude,media:item.media});
+  else await backend.createListing(item);
+ }catch(error){
+  try{await backend.deleteListingMedia(uploaded.map(entry=>entry.path))}
+  catch(cleanupError){$("publish-submit").disabled=false;$("publish-cancel").disabled=false;showMessage("Publication impossible",`${error.message} Les médias temporaires n’ont pas pu être supprimés : ${cleanupError.message}`);return}
+  $("publish-submit").disabled=false;$("publish-cancel").disabled=false;
+  showMessage(editingListing?"Modification impossible":"Publication impossible",error.message);return;
+ }
+ let cleanupWarning="";
+ try{await backend.deleteListingMedia(removedMedia.map(entry=>entry.path).filter(Boolean))}
+ catch(error){cleanupWarning=`L’annonce a été modifiée, mais certains anciens médias n’ont pas pu être supprimés : ${error.message}`}
+ resetPublishEditor();$("publish-dialog").close();typeFilter="";cityFilter="";maxPrice="";query="";$("search").value="";await refreshSharedListings();navigate("list");
+ if(cleanupWarning)showMessage("Annonce modifiée",cleanupWarning);
+ $("publish-submit").disabled=false;$("publish-cancel").disabled=false;
+});
+const typeSelect=$("publish-form").elements.type;typeSelect.innerHTML=TYPES.map(name=>`<option>${escapeHTML(name)}</option>`).join("");
+document.documentElement.dataset.theme=load("ma-maison-theme","light");
+async function refreshSharedListings(){
+ if(!backend.isConfigured())return;
+ try{
+  const shared=await backend.getListings();
+  listings=[...shared.map(item=>({...item,id:String(item.id),emoji:({"Appartement":"🏢","Maison":"🏡","Studio":"🛋️","Colocation":"👥","Magasin":"🏪","Terrain":"🏞️","Bureau":"💼","Chambre meublée":"🛏️"}[item.type]||"🏠")}))];
+  remoteError="";
+ }catch(error){remoteError=error.message}
+ render();
+}
+async function refreshRemoteProfile(){
+ if(!backend.isConfigured()||!backend.session())return;
+ try{
+  const rows=await backend.getProfile();
+  if(rows?.[0]){
+   profile={name:rows[0].name||profile.name||"",phone:rows[0].phone||profile.phone||"",avatar_url:rows[0].avatar_url||profile.avatar_url||""};
+   save("ma-maison-profile",profile);render();
+  }
+ }catch(error){console.error("Profil distant indisponible :",error)}
+}
+render();
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;if(tab==="account")render()});
+window.addEventListener("appinstalled",()=>{installPrompt=null;if(tab==="account")render()});
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+ navigator.serviceWorker.register("./service-worker.js",{scope:"./"}).catch(error=>console.error("Enregistrement hors connexion impossible :",error));
+}
+if(backend.isConfigured()){
+ backend.verifyEmailLink().then(async()=>{await refreshRemoteProfile();await refreshSharedListings()}).catch(error=>{remoteError=error.message;render()});
+}
+const sharedListingId=new URLSearchParams(window.location.search).get("listing");
+if(sharedListingId){const found=listings.find(entry=>String(entry.id)===String(sharedListingId));if(found)openListing(found.id)}
+</script>
+</body>
+</html>
