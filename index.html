@@ -153,4 +153,49 @@ function renderResultsMap(){
 }
 function setPickerLocation(latitude,longitude){
  const form=$("publish-form"),lat=Number(latitude),lon=Number(longitude);
- form.elements.latitude.value=lat.toFixed(6);form.elements.longitude
+ form.elements.latitude.value=lat.toFixed(6);form.elements.longitude.value=lon.toFixed(6);
+ if(listingMarker)listingMarker.setLatLng([lat,lon]);
+ else listingMarker=window.L.marker([lat,lon]).addTo(listingMap);
+ $("location-status").textContent="Repère approximatif sélectionné. L’adresse exacte n’est pas affichée.";
+}
+function initLocationPicker(item=null){
+ if(listingMap){listingMap.remove();listingMap=null;listingMarker=null}
+ const form=$("publish-form");
+ if(!window.L){$("location-status").textContent="Carte indisponible; l’emplacement reste facultatif.";return}
+ const hasLocation=item&&hasCoordinates(item),center=hasLocation?[Number(item.latitude),Number(item.longitude)]:[5.35,-4.0];
+ listingMap=L.map("listing-map",{maxBounds:L.latLngBounds([4.2,-8.7],[10.8,-2.4]),maxBoundsViscosity:1}).setView(center,hasLocation?14:7);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(listingMap);
+ if(hasLocation){form.elements.latitude.value=item.latitude;form.elements.longitude.value=item.longitude;listingMarker=L.marker(center).addTo(listingMap);$("location-status").textContent="Repère approximatif sélectionné. L’adresse exacte n’est pas affichée."}
+ else{form.elements.latitude.value="";form.elements.longitude.value="";$("location-status").textContent="Facultatif : touche la carte pour choisir un repère approximatif."}
+ listingMap.on("click",event=>setPickerLocation(event.latlng.lat,event.latlng.lng));
+ setTimeout(()=>listingMap?.invalidateSize(),100);
+}
+function openListing(id){
+ const item=listings.find(entry=>String(entry.id)===String(id));if(!item)return;
+ const accountRequired=backend.isConfigured();
+ $("detail-content").innerHTML=`<button class="ghost close" data-action="close-detail">Fermer</button><div class="art" style="--tone:${escapeHTML(item.color||"#0f8a6a")}"><span aria-hidden="true">${escapeHTML(item.emoji||"🏠")}</span></div><h2>${escapeHTML(item.title)}</h2><div class="price">${money(item.price)} <small>/mois</small></div><p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${item.area} m²${item.rooms?` · ${item.rooms} pièce${item.rooms>1?"s":""}`:""}</p>${item.media?.length?`<div class="media-gallery">${item.media.map(entry=>{const url=safeMediaUrl(entry);if(!url)return"";return entry.type==="video"?`<video src="${escapeHTML(url)}" controls preload="metadata" aria-label="Vidéo de ${escapeHTML(item.title)}"></video>`:`<img src="${escapeHTML(url)}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`}).join("")}</div>`:""}<div class="tags">${(item.tags\vert{}\vert{}[]).map(tag=>`<span>${escapeHTML(tag)}</span>`).join("")}</div><a class="btn" href="https://wa.me/${escapeHTML(item.phone||SUPPORT_WA)}?text=${encodeURIComponent(`Bonjour, je suis intéressé(e) par : ${item.title} (${item.district},${item.city}).`)}" target="_blank" rel="noopener">Contacter sur WhatsApp</a><button class="ghost" data-action="share" data-id="${escapeHTML(item.id)}">Partager l’annonce</button><form id="visit-form"><h3>Demander une visite</h3><p class="muted">${accountRequired?"Connectez-vous pour transmettre la demande au propriétaire.":"La demande reste enregistrée uniquement sur cet appareil."}</p><label>Votre nom<input name="name" required maxlength="60" autocomplete="name"></label><label>Votre e-mail<input name="email" required type="email" autocomplete="email"></label><label>Date souhaitée<input name="date" required type="date"></label><button class="btn">Enregistrer la demande</button></form>`;
+ $("detail-dialog").showModal();
+ $("visit-form").addEventListener("submit",async event=>{
+  event.preventDefault();const form=new FormData(event.currentTarget);
+  if(backend.isConfigured()&&!backend.session()){$("auth-dialog").showModal();return}
+  try{
+   if(backend.isConfigured())await backend.createVisit({listing_id:item.id,requester_id:backend.session().user.id,name:String(form.get("name")).trim(),email:String(form.get("email")).trim(),visit_date:form.get("date")});
+   else{const visits=load("ma-maison-visits",[]);visits.unshift({title:item.title,date:form.get("date"),email:form.get("email")});save("ma-maison-visits",visits)}
+   $("visit-form").innerHTML=`<div class="success" role="status">${backend.isConfigured()?"Demande transmise au propriétaire.":"Demande enregistrée uniquement sur cet appareil."}</div>`;
+  }catch(error){showMessage("Demande non enregistrée",error.message)}
+ });
+}
+function navigate(next){tab=next;window.scrollTo(0,0);render()}
+document.addEventListener("click",async event=>{
+ const target=event.target.closest("button");if(!target)return;
+ if(target.dataset.tab){navigate(target.dataset.tab);return}
+ if(target.dataset.filterType!==undefined){typeFilter=target.dataset.filterType;cityFilter="";maxPrice="";navigate("list");return}
+ if(target.dataset.favorite){const id=String(target.dataset.favorite);favorites=favorites.includes(id)?favorites.filter(value=>value!==id):[...favorites,id];save("ma-maison-favorites",favorites);render();return}
+ if(target.dataset.open){openListing(target.dataset.open);return}
+ if(target.dataset.removeMedia!==undefined){
+  const index=Number(target.dataset.removeMedia),removed=existingMedia[index];
+  if(removed){existingMedia.splice(index,1);removedMedia.push(removed);renderExistingMedia()}
+  return;
+ }
+ if(target.dataset.availability){
+  const id=String(target.dataset.
