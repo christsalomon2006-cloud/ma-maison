@@ -1,0 +1,8 @@
+{
+  "appId": "ci.mamaison.app",
+  "appName": "Ma maison",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
