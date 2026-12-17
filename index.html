@@ -2375,7 +2375,7 @@ maybeOpenSharedListing();
 window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installPrompt = event; if (tab === "account") render(); });
 window.addEventListener("appinstalled", () => { installPrompt = null; if (tab === "account") render(); });
 
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+if (!window.Capacitor && "serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
     .catch(error => console.error("Enregistrement hors connexion impossible :", error));
 }
