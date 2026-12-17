@@ -29,7 +29,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.top{position:sticky;top:0;z-index:3;background:var(--bg);padding:12px 14px;border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:3;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px;border-bottom:1px solid var(--line)}
 .search{display:flex;align-items:center;gap:10px;max-width:760px;margin:auto;background:var(--surface);border-radius:999px;padding:0 16px}
 .search input{width:100%;border:0;background:none;padding:13px 0;outline:0}
 main{max-width:760px;margin:auto;padding:0 14px}
@@ -649,22 +649,40 @@ async function generateWhatsAppPoster(item) {
   if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
   posterPreviewUrl = URL.createObjectURL(blob);
   const posterFile = new File([blob], `ma-maison-${item.id}.png`, { type: "image/png" });
-  const canShareFile = Boolean(navigator.canShare && navigator.canShare({ files: [posterFile] }));
+  const capFS = window.Capacitor?.Plugins?.Filesystem;
+  const capShare = window.Capacitor?.Plugins?.Share;
+  const isNativePoster = Boolean(window.Capacitor?.isNativePlatform?.() && capFS && capShare);
+  const canShareFile = isNativePoster || Boolean(navigator.canShare && navigator.canShare({ files: [posterFile] }));
 
   $("message-content").innerHTML = `
     <h2>Affiche Statut WhatsApp</h2>
     <img class="poster-img" src="${posterPreviewUrl}" alt="Affiche WhatsApp de ${escapeHTML(item.title)}">
-    <a class="btn" href="${posterPreviewUrl}" download="ma-maison-${escapeHTML(item.id)}.png">Enregistrer l’image</a>
-    ${canShareFile ? `<button class="ghost" type="button" id="share-poster-btn">Partager vers WhatsApp / Statut</button>` : `<p class="muted">Enregistrez l’image puis publiez-la directement sur votre statut WhatsApp.</p>`}
+    ${isNativePoster
+      ? `<button class="btn" type="button" id="share-poster-btn">Partager vers WhatsApp / Statut</button>`
+      : `<a class="btn" href="${posterPreviewUrl}" download="ma-maison-${escapeHTML(item.id)}.png">Enregistrer l’image</a>
+         ${canShareFile ? `<button class="ghost" type="button" id="share-poster-btn">Partager vers WhatsApp / Statut</button>` : `<p class="muted">Enregistrez l’image puis publiez-la directement sur votre statut WhatsApp.</p>`}`}
     <button class="ghost" type="button" data-action="close-message">Fermer</button>
   `;
 
   if (canShareFile) {
-    $("share-poster-btn").addEventListener("click", () => {
+    $("share-poster-btn").addEventListener("click", async () => {
+      const shareCaption = `${item.title} — ${money(item.price)} ${getRateUnit(item)} (${item.district}, ${item.city})`;
+      if (isNativePoster) {
+        try {
+          const base64Data = canvas.toDataURL("image/png").split(",")[1];
+          const fileName = `ma-maison-${item.id}.png`;
+          await capFS.writeFile({ path: fileName, data: base64Data, directory: "CACHE", recursive: true });
+          const { uri } = await capFS.getUri({ directory: "CACHE", path: fileName });
+          await capShare.share({ title: item.title, text: shareCaption, files: [uri] });
+        } catch (err) {
+          if (!/cancel/i.test(err?.message || "")) showMessage("Partage impossible", "Impossible d’ouvrir le partage d’image sur cet appareil.");
+        }
+        return;
+      }
       navigator.share({
         files: [posterFile],
         title: item.title,
-        text: `${item.title} — ${money(item.price)} ${getRateUnit(item)} (${item.district}, ${item.city})`
+        text: shareCaption
       }).catch(() => {});
     });
   }
@@ -1094,7 +1112,7 @@ function render() {
     html = renderAdminView();
   } else {
     const session = currentSession();
-    const installed = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const installed = Boolean(window.Capacitor?.isNativePlatform?.()) || window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
     const accountStatus = !hasBackend()
       ? `<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces ne peuvent pas être chargées.</p>`
       : session
@@ -1663,7 +1681,7 @@ document.addEventListener("click", async event => {
     case "close-detail": $("detail-dialog").close(); break;
     case "close-message": $("message-dialog").close(); break;
     case "install":
-      if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
+      if (Boolean(window.Capacitor?.isNativePlatform?.()) || window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
         showMessage("Application installée", "Ma maison est déjà installée sur cet appareil."); break;
       }
       if (installPrompt) {
@@ -1833,7 +1851,11 @@ document.addEventListener("click", async event => {
         pubType === "direct" ? "✅ Direct propriétaire (0 frais d’agence)" : ""
       ].filter(Boolean).join("\n");
 
-      if (navigator.share && shareUrl) {
+      const capShare = window.Capacitor?.Plugins?.Share;
+      if (window.Capacitor?.isNativePlatform?.() && capShare && shareUrl) {
+        capShare.share({ title: item.title, text: shareText, url: shareUrl })
+          .catch(error => { if (!/cancel/i.test(error?.message || "")) openShareFallback(item, shareText, shareUrl); });
+      } else if (navigator.share && shareUrl) {
         navigator.share({ title: item.title, text: shareText, url: shareUrl })
           .catch(error => { if (error?.name !== "AbortError") openShareFallback(item, shareText, shareUrl); });
       } else {
