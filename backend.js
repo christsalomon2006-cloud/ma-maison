@@ -162,8 +162,10 @@
     async getPublicProfiles(ids) {
       const unique = [...new Set((ids || []).filter(Boolean))];
       if (!unique.length) return [];
-      const filter = unique.map(id => encodeURIComponent(id)).join(",");
-      return send(`/rest/v1/profiles?select=id,name,avatar_url&id=in.(${filter})`);
+      return send("/rest/v1/rpc/get_public_profiles", {
+        method: "POST",
+        body: { user_ids: unique }
+      });
     },
     saveProfile: profile => send("/rest/v1/profiles",
       { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: { ...profile, id: session.user.id, updated_at: new Date().toISOString() } }),
