@@ -37,14 +37,61 @@ jobs:
             fs.mkdirSync("assets", { recursive: true });
             const src = fs.existsSync("icon-512.png") ? "icon-512.png" : "icon.svg";
             (async () => {
+              const { data, info } = await sharp(src, { density: 300 })
+                .ensureAlpha()
+                .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+                .raw()
+                .toBuffer({ resolveWithObject: true });
+
+              const px = (x, y) => {
+                const i = (y * info.width + x) * 4;
+                return { r: data[i], g: data[i + 1], b: data[i + 2], a: data[i + 3] };
+              };
+
+              let bg = { r: 255, g: 255, b: 255, alpha: 1 };
+              const corner = px(40, 40);
+              if (corner.a >= 200) {
+                bg = { r: corner.r, g: corner.g, b: corner.b, alpha: 1 };
+              } else {
+                let rSum = 0, gSum = 0, bSum = 0, count = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                  if (data[i + 3] >= 128) {
+                    rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2]; count++;
+                  }
+                }
+                const avgLum = count ? (rSum + gSum + bSum) / (3 * count) : 0;
+                if (avgLum > 180) bg = { r: 15, g: 138, b: 106, alpha: 1 };
+              }
+
               await sharp(src, { density: 300 })
-                .resize(1024, 1024, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } })
+                .resize(1024, 1024, { fit: "contain", background: bg })
+                .flatten({ background: bg })
                 .png()
                 .toFile("assets/icon-only.png");
-              const logoBuf = await sharp(src, { density: 300 })
-                .resize(520, 520, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } })
+
+              const fgBuf = await sharp(src, { density: 300 })
+                .resize(680, 680, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
                 .png()
                 .toBuffer();
+
+              await sharp({
+                create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+              })
+                .composite([{ input: fgBuf, gravity: "center" }])
+                .png()
+                .toFile("assets/icon-foreground.png");
+
+              await sharp({
+                create: { width: 1024, height: 1024, channels: 4, background: bg }
+              })
+                .png()
+                .toFile("assets/icon-background.png");
+
+              const logoBuf = await sharp(src, { density: 300 })
+                .resize(520, 520, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+                .png()
+                .toBuffer();
+
               await sharp({
                 create: { width: 2732, height: 2732, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } }
               })
