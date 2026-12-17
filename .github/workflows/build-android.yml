@@ -25,11 +25,35 @@ jobs:
           npm install
           npm run cap:copy
 
-      - name: Créer le projet Android et activer les permissions GPS
+      - name: Créer le projet Android, le logo et les permissions GPS
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+          npm install --no-save @capacitor/assets sharp
+          node -e '
+            const fs = require("fs");
+            const sharp = require("sharp");
+            fs.mkdirSync("assets", { recursive: true });
+            const src = fs.existsSync("icon-512.png") ? "icon-512.png" : "icon.svg";
+            (async () => {
+              await sharp(src, { density: 300 })
+                .resize(1024, 1024, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } })
+                .png()
+                .toFile("assets/icon-only.png");
+              const logoBuf = await sharp(src, { density: 300 })
+                .resize(520, 520, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } })
+                .png()
+                .toBuffer();
+              await sharp({
+                create: { width: 2732, height: 2732, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } }
+              })
+                .composite([{ input: logoBuf, gravity: "center" }])
+                .png()
+                .toFile("assets/splash.png");
+            })().catch(e => { console.error(e); process.exit(1); });
+          '
+          npx capacitor-assets generate --android
           node -e '
             const fs = require("fs");
             const p = "android/app/src/main/AndroidManifest.xml";
