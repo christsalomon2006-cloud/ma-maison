@@ -1,0 +1,60 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Installer Capacitor et copier les fichiers web
+        run: |
+          npm install
+          npm run cap:copy
+
+      - name: Créer le projet Android et activer les permissions GPS
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(p, "utf8");
+            const perms = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION"
+            ];
+            for (const perm of perms) {
+              if (!xml.includes(perm)) {
+                xml = xml.replace("<application", `    <uses-permission android:name="${perm}" />\n\n    <application`);
+              }
+            }
+            fs.writeFileSync(p, xml);
+          '
+          npx cap sync android
+
+      - name: Compiler l'APK Android
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Mettre l'APK à disposition
+        uses: actions/upload-artifact@v4
+        with:
+          name: ma-maison-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
