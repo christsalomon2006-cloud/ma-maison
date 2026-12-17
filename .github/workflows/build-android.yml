@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -25,7 +28,9 @@ jobs:
           npm install
           npm run cap:copy
 
-      - name: Créer le projet Android, le logo et les permissions GPS
+      - name: Créer le projet Android, le logo, la version et les permissions GPS
+        env:
+          RUN_NUM: ${{ github.run_number }}
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
@@ -115,17 +120,47 @@ jobs:
               }
             }
             fs.writeFileSync(p, xml);
+
+            const g = "android/app/build.gradle";
+            let gradle = fs.readFileSync(g, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${process.env.RUN_NUM}`);
+            gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "1.0.${process.env.RUN_NUM}"`);
+            fs.writeFileSync(g, gradle);
           '
           npx cap sync android
 
-      - name: Compiler l'APK Android
-        working-directory: android
+      - name: Compiler et signer Ma-Maison.apk et Ma-Maison.aab (Release)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > /tmp/ma-maison.jks
+          cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease bundleRelease \
+            -Pandroid.injected.signing.store.file=/tmp/ma-maison.jks \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
+            -Pandroid.injected.signing.key.alias=mamaison \
+            -Pandroid.injected.signing.key.password="$KEYSTORE_PASS"
+          cd ..
+          cp android/app/build/outputs/apk/release/app-release.apk Ma-Maison.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab Ma-Maison.aab
+          rm -f /tmp/ma-maison.jks
 
-      - name: Mettre l'APK à disposition
+      - name: Mettre les fichiers dans Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ma-maison-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ma-maison-release
+          path: |
+            Ma-Maison.apk
+            Ma-Maison.aab
+
+      - name: Publier le lien de téléchargement gratuit (GitHub Releases)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Ma-Maison.apk Ma-Maison.aab --clobber
+          else
+            gh release create latest Ma-Maison.apk Ma-Maison.aab --title "Ma maison — Application Android" --notes "Téléchargez et installez l'application officielle Ma maison (Côte d'Ivoire)." --latest
+          fi
