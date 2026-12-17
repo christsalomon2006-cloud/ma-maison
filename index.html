@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="google-site-verification" content="KgEeiq4P-s9pAuOV4Uz98sWUsBG3xMSmgwxPZfoZlg4" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f8a6a">
 <meta name="robots" content="index, follow">
 <title>Ma maison — Location de logements, studios et appartements en Côte d’Ivoire</title>
@@ -282,12 +282,12 @@ dialog::backdrop{background:#102023a8}
 <dialog id="detail-dialog"><div id="detail-content" class="dialog-body"></div></dialog>
 <dialog id="message-dialog"><div id="message-content" class="dialog-body"></div></dialog>
 <script src="config.js"></script>
-<script src="backend.js?v=5"></script>
+<script src="backend.js?v=6"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 "use strict";
 const SUPPORT_WA = "2250574531962";
-const PUBLIC_APP_URL = "";
+const PUBLIC_APP_URL = "https://ma-maison-nu.vercel.app/";
 const LISTING_EXPIRY_DAYS = 30;
 
 const TYPES = ["Appartement","Maison","Studio","Colocation","Magasin","Terrain","Bureau","Chambre meublée"];
@@ -306,6 +306,7 @@ const QUICK_EQUIP_CHIPS = ["Climatisé","Meublé","Indépendant","Cour commune",
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+const safeColor = value => /^#[0-9a-fA-F]{3,8}$/.test(String(value || "").trim()) ? String(value).trim() : "#0f8a6a";
 const money = value => new Intl.NumberFormat("fr-FR").format(Number(value) || 0) + " FCFA";
 const normalizeText = value => String(value ?? "")
   .normalize("NFD")
@@ -464,7 +465,7 @@ function openShareFallback(item, shareText, shareUrl) {
     ${shareUrl
       ? `<label>Lien vers l’annonce<input id="share-url-input" type="url" readonly value="${escapeHTML(shareUrl)}"></label>
          <button class="btn" type="button" id="copy-share-url">Copier le lien</button>`
-      : `<p class="empty">Aucune URL publique détectée. Publiez le site sur GitHub Pages ou renseignez <code>PUBLIC_APP_URL</code> dans le code.</p>`}
+      : `<p class="empty">Aucune URL publique détectée. Publiez le site sur Vercel ou renseignez <code>PUBLIC_APP_URL</code> dans le code.</p>`}
     <a class="ghost" href="${escapeHTML(waShareHref)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
     <button class="ghost" type="button" data-action="close-message">Fermer</button>
   `;
@@ -853,7 +854,7 @@ function card(item) {
   const rentedBadge = item.is_available === false ? `<span class="badge-rented">Loué</span>` : "";
   const ageText = formatAge(item.updated_at || item.created_at);
   return `<article class="card">
-    <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}">
+    <div class="art" style="--tone:${escapeHTML(safeColor(item.color))}">
       ${cover
         ? `<img src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}" loading="lazy">`
         : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
@@ -1211,7 +1212,7 @@ function openListing(id, sourceList = null) {
   const isCompared = compareIds.includes(String(item.id));
 
   $("detail-content").innerHTML = `<button class="ghost close" data-action="close-detail">Fermer</button>
-    <div class="art" style="--tone:${escapeHTML(item.color || "#0f8a6a")}">
+    <div class="art" style="--tone:${escapeHTML(safeColor(item.color))}">
       ${cover
         ? `<img class="detail-cover-img" src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}">`
         : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
