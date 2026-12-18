@@ -7,13 +7,13 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f8a6a">
 <meta name="robots" content="index, follow">
-<title>Ma maison — Location de logements, studios et appartements en Côte d’Ivoire</title>
-<meta name="description" content="Trouvez ou publiez facilement un logement en Côte d’Ivoire : appartements, maisons, studios, colocations et chambres meublées. Recherche par quartier, ville et budget.">
+<title>Ma maison — Location et vente de logements et terrains en Côte d’Ivoire</title>
+<meta name="description" content="Trouvez ou publiez facilement un logement ou un terrain en Côte d’Ivoire : appartements, maisons, studios, terrains, magasins et chambres meublées.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_CI">
 <meta property="og:site_name" content="Ma maison">
-<meta property="og:title" content="Ma maison — Trouvez votre logement en Côte d’Ivoire">
-<meta property="og:description" content="Découvrez des logements disponibles et publiez vos annonces avec photos, vidéos et carte interactive.">
+<meta property="og:title" content="Ma maison — Logements et terrains en Côte d’Ivoire">
+<meta property="og:description" content="Découvrez des logements et terrains disponibles et publiez vos annonces avec photos, vidéos et carte interactive.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-512.png">
@@ -151,13 +151,13 @@ dialog::backdrop{background:#102023a8}
 <header class="top">
   <label class="search">
     <span aria-hidden="true">⌕</span>
-    <input id="search" type="search" placeholder="Rechercher un quartier, une commune, une ville…" aria-label="Rechercher un logement">
+    <input id="search" type="search" placeholder="Rechercher un quartier, une commune, une ville…" aria-label="Rechercher un logement ou un terrain">
   </label>
 </header>
 <main id="view" aria-live="polite"></main>
 <nav class="tabs" aria-label="Navigation principale">
   <button data-tab="home">⌂<span>Accueil</span></button>
-  <button data-tab="list">▦<span>Logements</span></button>
+  <button data-tab="list">▦<span>Annonces</span></button>
   <button class="publish" data-action="publish">＋<span>Publier</span></button>
   <button data-tab="favorites">♡<span id="fav-tab-label">Favoris</span></button>
   <button data-tab="account">◉<span>Compte</span></button>
@@ -165,8 +165,8 @@ dialog::backdrop{background:#102023a8}
 <dialog id="publish-dialog">
   <form id="publish-form" class="dialog-body">
     <h2 id="publish-heading">Publier une annonce</h2>
-    <label>Titre<input required name="title" minlength="4" maxlength="60" placeholder="Ex. Studio américain climatisé bord goudron"><small class="muted">4 à 60 caractères</small></label>
     <label>Type<select name="type"></select></label>
+    <label>Titre<input required name="title" minlength="4" maxlength="60" placeholder="Ex. Studio américain climatisé bord goudron"><small class="muted">4 à 60 caractères</small></label>
     <label>Publié par
       <select name="publisher_type">
         <option value="direct">Direct propriétaire (0 frais d’agence)</option>
@@ -197,14 +197,15 @@ dialog::backdrop{background:#102023a8}
       <input type="hidden" name="latitude">
       <input type="hidden" name="longitude">
     </div>
-    <label>Type de tarif
+    <label>Transaction / Tarif
       <select name="rate_period">
-        <option value="month">Par mois (location classique)</option>
-        <option value="day">Par jour (meublé / résidence)</option>
+        <option value="month">Location — Par mois</option>
+        <option value="day">Location — Par jour (meublé / résidence)</option>
+        <option value="sale">Vente (À vendre)</option>
       </select>
     </label>
-    <label><span id="price-label-text">Loyer mensuel (FCFA)</span><input required type="number" name="price" min="500" step="100" placeholder="Ex. 150000"></label>
-    <div>
+    <label><span id="price-label-text">Loyer mensuel (FCFA)</span> <small class="muted">Facultatif (laisser vide = Prix à débattre)</small><input type="number" name="price" min="0" step="100" placeholder="Ex. 150000"></label>
+    <div id="caution-section">
       <label>Caution / avance / agence <small class="muted">Facultatif</small>
         <input name="caution" maxlength="45" placeholder="Ex. 2 mois + 2 mois d’avance">
       </label>
@@ -217,14 +218,14 @@ dialog::backdrop{background:#102023a8}
       <p id="entry-total-preview" class="caution-box" hidden></p>
     </div>
     <div>
-      <label>Équipements et critères (Côte d’Ivoire) <small class="muted">Facultatif</small></label>
+      <label id="criteria-label">Équipements et critères (Côte d’Ivoire) <small class="muted">Facultatif</small></label>
       <div id="equipment-choices" class="equipment-grid"></div>
     </div>
     <label>Description libre <small class="muted">Facultatif (800 caractères max)</small>
       <textarea name="description" rows="4" maxlength="800" placeholder="Ex. 2e étage, proche du goudron et de la pharmacie, quartier calme, eau 24h/24…"></textarea>
     </label>
-    <label>Surface (m²) <small class="muted">Facultatif</small><input type="number" name="area" min="5" max="100000" placeholder="Ex. 45"></label>
-    <label>Nombre de pièces<input required type="number" name="rooms" min="0" max="30" value="1"></label>
+    <label>Surface (m²) <small class="muted">Facultatif</small><input type="number" name="area" min="5" max="100000" placeholder="Ex. 500"></label>
+    <label id="rooms-label">Nombre de pièces <small class="muted">Facultatif</small><input type="number" name="rooms" min="0" max="30" placeholder="Ex. 2"></label>
     <label>Téléphone / WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
     <label>Photos (5 maximum)<input id="listing-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small id="photo-count-hint" class="muted">JPG, PNG ou WebP · compressées automatiquement</small></label>
     <div id="photo-preview" class="media-preview" aria-live="polite"></div>
@@ -241,19 +242,20 @@ dialog::backdrop{background:#102023a8}
 <dialog id="request-dialog">
   <form id="request-form" class="dialog-body">
     <button class="ghost close" type="button" data-action="close-request">Fermer</button>
-    <h2>Je cherche un logement</h2>
+    <h2>Je cherche un bien</h2>
     <p class="muted">Publiez votre besoin pour que les propriétaires ou démarcheurs vous contactent directement.</p>
     <label>Type recherché<select name="type"></select></label>
     <label>Ville / Commune souhaitée<input required name="city" list="ci-cities" maxlength="40" placeholder="Ex. Abidjan - Yopougon"></label>
     <label>Quartier / Repère souhaité<input name="district" maxlength="50" placeholder="Ex. Niangon, Sideci, Maroc"></label>
-    <label>Type de tarif
+    <label>Transaction / Tarif
       <select name="rate_period">
-        <option value="month">Par mois</option>
-        <option value="day">Par jour (meublé)</option>
+        <option value="month">Location — Par mois</option>
+        <option value="day">Location — Par jour (meublé)</option>
+        <option value="sale">Achat (Terrain / Bien à acheter)</option>
       </select>
     </label>
-    <label>Budget maximum (FCFA)<input required type="number" name="max_price" min="500" step="500" placeholder="Ex. 100000"></label>
-    <label>Précisions (facultatif)<textarea name="details" rows="3" maxlength="200" placeholder="Ex. Compteur CIE perso, pas loin du goudron, emménagement rapide…"></textarea></label>
+    <label>Budget maximum (FCFA) <small class="muted">Facultatif</small><input type="number" name="max_price" min="0" step="500" placeholder="Ex. 100000"></label>
+    <label>Précisions (facultatif)<textarea name="details" rows="3" maxlength="200" placeholder="Ex. ACD, compteur CIE perso, pas loin du goudron…"></textarea></label>
     <label>Votre WhatsApp / Téléphone<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
     <button class="btn" type="submit">Publier ma recherche</button>
   </form>
@@ -300,11 +302,16 @@ const CI_CITIES = [
   "Abidjan - Bingerville","Abidjan - Songon","Abidjan - Anyama","Grand-Bassam","Assinie",
   "Bouaké","Yamoussoukro","San-Pédro","Korhogo","Daloa","Man","Gagnoa","Abengourou"
 ];
-const EQUIPMENT_TAGS = [
+const HOUSING_TAGS = [
   "Climatisé","Meublé","Cour commune","Indépendant","Compteur CIE perso",
   "Compteur SODECI","Château d’eau","Bord du goudron","Wi-Fi","Parking","Gardien"
 ];
-const QUICK_EQUIP_CHIPS = ["Climatisé","Meublé","Indépendant","Cour commune","Compteur CIE perso","Bord du goudron","Wi-Fi","Parking"];
+const TERRAIN_TAGS = [
+  "ACD","Titre foncier","Attestation villageoise","Terrain loti",
+  "Clôturé","Eau / CIE proche","Bord du goudron"
+];
+const EQUIPMENT_TAGS = [...new Set([...HOUSING_TAGS, ...TERRAIN_TAGS])];
+const QUICK_EQUIP_CHIPS = ["Climatisé","Meublé","Indépendant","ACD","Terrain loti","Bord du goudron","Wi-Fi","Parking"];
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -370,12 +377,30 @@ function formatReadablePhone(phone) {
 
 function getRatePeriod(item) {
   const tags = Array.isArray(item?.tags) ? item.tags : [];
+  if (item?.rate_period === "sale" || tags.some(tag => /^à\s+vendre$/i.test(tag) || /^vente$/i.test(tag))) return "sale";
   if (item?.rate_period === "day" || tags.some(tag => /^tarif\s*\/\s*jour$/i.test(tag) || /^par\s+jour$/i.test(tag))) return "day";
   return "month";
 }
 
 function getRateUnit(item) {
-  return getRatePeriod(item) === "day" ? "/jour" : "/mois";
+  const period = getRatePeriod(item);
+  if (period === "sale") return "À vendre";
+  if (period === "day") return "/jour";
+  return "/mois";
+}
+
+function formatPriceHTML(item) {
+  const period = getRatePeriod(item);
+  const price = Number(item?.price);
+  if (price > 0) return `${money(price)} <small>${getRateUnit(item)}</small>`;
+  return `Prix à débattre${period === "sale" ? " <small>À vendre</small>" : period === "day" ? " <small>/jour</small>" : ""}`;
+}
+
+function formatPricePlain(item) {
+  const period = getRatePeriod(item);
+  const price = Number(item?.price);
+  if (price > 0) return `${money(price)}${period === "sale" ? " (À vendre)" : ` ${getRateUnit(item)}`}`;
+  return period === "sale" ? "Prix à débattre (À vendre)" : "Prix à débattre";
 }
 
 function getPublisherType(item) {
@@ -419,6 +444,8 @@ function buildListingTags(existingTags, ratePeriod, cautionRaw, selectedEquipmen
     !equipmentSet.has(String(tag).toLowerCase()) &&
     !/^tarif\s*\/\s*(jour|mois)$/i.test(tag) &&
     !/^par\s+(jour|mois)$/i.test(tag) &&
+    !/^à\s+vendre$/i.test(tag) &&
+    !/^vente$/i.test(tag) &&
     !/^caution\s*:/i.test(tag) &&
     !/^sans\s+caution$/i.test(tag) &&
     !/^direct\s+propri[eé]taire/i.test(tag) &&
@@ -429,9 +456,10 @@ function buildListingTags(existingTags, ratePeriod, cautionRaw, selectedEquipmen
   else if (publisherType === "agency") preserved.push("Agence / Démarcheur");
   const visitFee = String(visitFeeRaw || "").trim();
   if (visitFee) preserved.push(`Visite : ${visitFee}`);
-  if (ratePeriod === "day") preserved.push("Tarif / jour");
+  if (ratePeriod === "sale") preserved.push("À vendre");
+  else if (ratePeriod === "day") preserved.push("Tarif / jour");
   const caution = String(cautionRaw || "").trim();
-  if (caution) {
+  if (caution && ratePeriod !== "sale") {
     if (/^sans\s+caution$/i.test(caution)) preserved.push("Sans caution");
     else if (/^caution/i.test(caution)) preserved.push(caution);
     else preserved.push(`Caution : ${caution}`);
@@ -545,7 +573,7 @@ async function generateWhatsAppPoster(item) {
   ctx.fillText("Ma maison · Côte d’Ivoire", 48, 72);
   ctx.font = "24px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#d9f3eb";
-  ctx.fillText("À LOUER", 48, 108);
+  ctx.fillText(getRatePeriod(item) === "sale" ? "À VENDRE" : "À LOUER", 48, 108);
 
   const photoX = 42, photoY = 160, photoW = 816, photoH = 520;
   ctx.save();
@@ -583,14 +611,14 @@ async function generateWhatsAppPoster(item) {
   }
   ctx.restore();
 
-  const priceLabel = `${money(item.price)} ${getRateUnit(item)}`;
+  const priceLabel = formatPricePlain(item);
   ctx.font = "bold 44px system-ui, -apple-system, sans-serif";
-  const priceW = Math.min(780, Math.max(360, ctx.measureText(priceLabel).width + 64));
+  const priceW = Math.min(804, Math.max(360, ctx.measureText(priceLabel).width + 64));
   ctx.fillStyle = "#0f8a6a";
   fillRoundedRect(ctx, 48, 706, priceW, 82, 20);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(priceLabel, 80, 762);
+  ctx.fillText(priceLabel, 80, 762, 740);
 
   ctx.fillStyle = "#1d2a2e";
   ctx.font = "bold 42px system-ui, -apple-system, sans-serif";
@@ -601,7 +629,7 @@ async function generateWhatsAppPoster(item) {
   ctx.font = "30px system-ui, -apple-system, sans-serif";
   ctx.fillText(`📍 ${item.district}, ${item.city}`, 48, cursorY);
   cursorY += 46;
-  ctx.fillText(`🏠 ${item.type}${Number(item.area) > 0 ? ` · ${item.area} m²` : ""}${item.rooms ? ` · ${item.rooms} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}`, 48, cursorY);
+  ctx.fillText(`🏠 ${item.type}${Number(item.area) > 0 ? ` · ${item.area} m²` : ""}${item.type !== "Terrain" && Number(item.rooms) > 0 ? ` · ${item.rooms} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}`, 48, cursorY);
   cursorY += 50;
 
   const caution = getCautionValue(item);
@@ -616,7 +644,7 @@ async function generateWhatsAppPoster(item) {
     ctx.fillText("✓ Direct propriétaire (0 frais d’agence)", 72, cursorY);
     cursorY += 54;
   }
-  if (caution) {
+  if (caution && getRatePeriod(item) !== "sale") {
     ctx.fillStyle = "#1d2a2e";
     ctx.font = "28px system-ui, -apple-system, sans-serif";
     ctx.fillText(`🔑 Caution : ${caution}`, 48, cursorY);
@@ -667,7 +695,7 @@ async function generateWhatsAppPoster(item) {
 
   if (canShareFile) {
     $("share-poster-btn").addEventListener("click", async () => {
-      const shareCaption = `${item.title} — ${money(item.price)} ${getRateUnit(item)} (${item.district}, ${item.city})`;
+      const shareCaption = `${item.title} — ${formatPricePlain(item)} (${item.district}, ${item.city})`;
       if (isNativePoster) {
         try {
           const base64Data = canvas.toDataURL("image/png").split(",")[1];
@@ -850,7 +878,7 @@ function matchesSearchCriteria(item, criteria) {
   return (!q || normalizeText(`${item.title} ${item.type} ${item.city} ${item.district} ${item.description || ""} ${(item.tags || []).join(" ")}`).includes(q)) &&
     (!criteria.typeFilter || item.type === criteria.typeFilter) &&
     (!criteria.cityFilter || item.city === criteria.cityFilter) &&
-    (!criteria.maxPrice || Number(item.price) <= Number(criteria.maxPrice)) &&
+    (!criteria.maxPrice || (Number(item.price) > 0 && Number(item.price) <= Number(criteria.maxPrice))) &&
     (!criteria.rateFilter || getRatePeriod(item) === criteria.rateFilter) &&
     (!criteria.directOnly || getPublisherType(item) === "direct") &&
     (!(criteria.equipmentFilters?.length) || criteria.equipmentFilters.every(eq => itemTags.includes(normalizeText(eq))));
@@ -871,7 +899,7 @@ function card(item) {
   const isCompared = compareIds.includes(id);
   const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
   const tags = Array.isArray(item.tags) ? item.tags : [];
-  const rentedBadge = item.is_available === false ? `<span class="badge-rented">Loué</span>` : "";
+  const rentedBadge = item.is_available === false ? `<span class="badge-rented">${getRatePeriod(item) === "sale" ? "Vendu" : "Loué"}</span>` : "";
   const ageText = formatAge(item.updated_at || item.created_at);
   return `<article class="card">
     <div class="art" style="--tone:${escapeHTML(safeColor(item.color))}">
@@ -883,12 +911,12 @@ function card(item) {
       <button class="fav" data-favorite="${escapeHTML(id)}" aria-pressed="${isFav}" aria-label="${isFav ? "Retirer des" : "Ajouter aux"} favoris">${isFav ? "♥" : "♡"}</button>
     </div>
     <div class="body">
-      <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
+      <div class="price">${formatPriceHTML(item)}</div>
       <h3>${escapeHTML(item.title)}</h3>
       <div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)}${Number(item.area) > 0 ? ` · ${escapeHTML(item.area)} m²` : ""}</div>
       <div class="tags">${tags.map(tag => `<span${/^direct\s+propri/i.test(tag) ? ' class="tag-direct"' : ""}>${escapeHTML(tag)}</span>`).join("")}</div>
       <div class="card-actions">
-        <button class="btn" data-open="${escapeHTML(id)}">Voir le logement</button>
+        <button class="btn" data-open="${escapeHTML(id)}">Voir l’annonce</button>
         <button class="ghost compare-btn${isCompared ? " on" : ""}" data-compare="${escapeHTML(id)}" aria-pressed="${isCompared}">${isCompared ? "Comparé ✓" : "Comparer"}</button>
       </div>
     </div>
@@ -904,8 +932,8 @@ function filtered() {
   return activePublicListings()
     .filter(item => matchesSearchCriteria(item, criteria))
     .sort((a, b) => {
-      if (sort === "price") return Number(a.price) - Number(b.price);
-      if (sort === "price-desc") return Number(b.price) - Number(a.price);
+      if (sort === "price") return (Number(a.price) || Infinity) - (Number(b.price) || Infinity);
+      if (sort === "price-desc") return (Number(b.price) || 0) - (Number(a.price) || 0);
       if (sort === "area") return (Number(b.area) || 0) - (Number(a.area) || 0);
       return getListingTimestamp(b) - getListingTimestamp(a);
     });
@@ -915,7 +943,7 @@ function renderCompareBanner() {
   const activeItems = compareIds.map(id => listings.find(l => String(l.id) === id)).filter(Boolean);
   if (!activeItems.length) return "";
   return `<div class="compare-banner" role="region" aria-label="Comparateur">
-    <span><strong>${activeItems.length}/3</strong> logement${activeItems.length > 1 ? "s" : ""} à comparer</span>
+    <span><strong>${activeItems.length}/3</strong> annonce${activeItems.length > 1 ? "s" : ""} à comparer</span>
     <div style="display:flex;gap:6px">
       <button class="btn" type="button" data-action="open-compare"${activeItems.length < 2 ? " disabled" : ""}>Comparer</button>
       <button class="ghost" type="button" data-action="clear-compare">Vider</button>
@@ -955,14 +983,14 @@ function renderAdminView() {
   return `<div class="section-title"><h2>Modération Admin</h2><button class="ghost" data-tab="account">Retour compte</button></div>
   <div class="stats-grid">
     <div class="stat-box"><strong>${activeCount}</strong><span class="muted">Actives</span></div>
-    <div class="stat-box"><strong>${rentedCount}</strong><span class="muted">Louées</span></div>
+    <div class="stat-box"><strong>${rentedCount}</strong><span class="muted">Louées / Vendues</span></div>
     <div class="stat-box"><strong>${expiredCount}</strong><span class="muted">Expirées (&gt;30j)</span></div>
     <div class="stat-box"><strong>${requests.length}</strong><span class="muted">Demandes</span></div>
   </div>
   <div class="chips">
     <button class="ghost${adminFilter === "all" ? " on" : ""}" data-admin-filter="all">Toutes (${totalCount})</button>
     <button class="ghost${adminFilter === "active" ? " on" : ""}" data-admin-filter="active">Actives (${activeCount})</button>
-    <button class="ghost${adminFilter === "rented" ? " on" : ""}" data-admin-filter="rented">Louées (${rentedCount})</button>
+    <button class="ghost${adminFilter === "rented" ? " on" : ""}" data-admin-filter="rented">Louées / Vendues (${rentedCount})</button>
     <button class="ghost${adminFilter === "expired" ? " on" : ""}" data-admin-filter="expired">Expirées (${expiredCount})</button>
   </div>
   <input id="admin-search" type="search" value="${escapeHTML(adminQuery)}" placeholder="Filtrer par titre, quartier, numéro…" style="width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
@@ -973,7 +1001,7 @@ function renderAdminView() {
     const expired = isListingExpired(item);
     const rented = item.is_available === false;
     const badge = rented
-      ? `<span class="status-pill rented">Loué</span>`
+      ? `<span class="status-pill rented">${getRatePeriod(item) === "sale" ? "Vendu" : "Loué"}</span>`
       : expired
         ? `<span class="status-pill expired">Expirée</span>`
         : `<span class="status-pill">Active · ${getDaysLeft(item)}j</span>`;
@@ -982,18 +1010,18 @@ function renderAdminView() {
         <strong>${escapeHTML(item.title)}</strong>
         ${badge}
       </div>
-      <div class="muted">${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${money(item.price)} ${getRateUnit(item)} · ${escapeHTML(formatReadablePhone(item.phone))}</div>
+      <div class="muted">${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(formatPricePlain(item))} · ${escapeHTML(formatReadablePhone(item.phone))}</div>
       <div class="listing-actions">
         <button class="ghost" data-admin-open="${escapeHTML(item.id)}">Voir</button>
         <button class="ghost" data-admin-renew="${escapeHTML(item.id)}">Renouveler 30j</button>
-        <button class="ghost" data-admin-toggle="${escapeHTML(item.id)}" data-next-availability="${rented}">${rented ? "Remettre active" : "Marquer louée"}</button>
+        <button class="ghost" data-admin-toggle="${escapeHTML(item.id)}" data-next-availability="${rented}">${rented ? "Remettre active" : "Marquer prise"}</button>
         <button class="ghost" data-admin-delete="${escapeHTML(item.id)}" style="color:var(--red)">Supprimer</button>
       </div>
     </div>`;
   }).join("")}
-  <h2>Demandes « Je cherche un logement » (${requests.length})</h2>
+  <h2>Demandes « Je cherche un bien » (${requests.length})</h2>
   ${requests.length ? requests.map(req => `<div class="account-listing">
-    <div><strong>${escapeHTML(req.type)}</strong> · ${escapeHTML(req.city)} (${money(req.max_price)}) · ${escapeHTML(formatReadablePhone(req.phone))}</div>
+    <div><strong>${escapeHTML(req.type)}</strong> · ${escapeHTML(req.city)} (${Number(req.max_price) > 0 ? money(req.max_price) : "À débattre"}) · ${escapeHTML(formatReadablePhone(req.phone))}</div>
     <div class="listing-actions">
       <button class="ghost" data-admin-delete-request="${escapeHTML(req.id)}" style="color:var(--red)">Supprimer la demande</button>
     </div>
@@ -1020,15 +1048,16 @@ function render() {
 
   if (tab === "home") {
     const active = activePublicListings();
-    const cheapest = [...active].sort((a, b) => Number(a.price) - Number(b.price)).slice(0, 4);
+    const cheapest = [...active].filter(item => Number(item.price) > 0 && getRatePeriod(item) !== "sale").sort((a, b) => Number(a.price) - Number(b.price)).slice(0, 4);
     const dailyListings = active.filter(item => getRatePeriod(item) === "day").slice(0, 4);
+    const saleListings = active.filter(item => getRatePeriod(item) === "sale" || item.type === "Terrain").slice(0, 4);
     html = `<section class="hero">
       <h1>Trouvez votre chez-vous en Côte d’Ivoire</h1>
-      <p>Appartements, studios, maisons, cours communes et meublés.</p>
+      <p>Appartements, studios, maisons, terrains, cours communes et meublés.</p>
       <div class="hero-actions">
-        <button class="btn" data-tab="list">Découvrir les logements</button>
+        <button class="btn" data-tab="list">Découvrir les annonces</button>
         <button class="btn" data-tab="map">Voir la carte</button>
-        <button class="btn" data-tab="requests">Je cherche un logement</button>
+        <button class="btn" data-tab="requests">Je cherche un bien</button>
         ${!isNativeApp ? `<a class="btn" href="${escapeHTML(ANDROID_APK_URL)}" download="Ma-Maison.apk">⬇ Télécharger l’app Android</a>` : ""}
       </div>
     </section>
@@ -1037,17 +1066,18 @@ function render() {
       <button class="ghost" data-quick-budget="150000">≤ 150 000 FCFA</button>
       <button class="ghost" data-quick-budget="350000">≤ 350 000 FCFA</button>
       <button class="ghost" data-quick-rate="day">Meublés / jour</button>
+      <button class="ghost" data-quick-rate="sale">À vendre / Terrains</button>
       <button class="ghost" data-quick-direct="true">Direct propriétaire</button>
     </div>
     ${renderCompareBanner()}
     ${renderSavedSearchesStrip()}
-    ${hasBackend() && isLoadingListings ? `<p class="empty" role="status">Chargement des logements…</p>` : ""}
+    ${hasBackend() && isLoadingListings ? `<p class="empty" role="status">Chargement des annonces…</p>` : ""}
     ${hasBackend() && !isLoadingListings && active.length === 0 ? `<p class="empty">Aucune annonce active pour le moment. Revenez bientôt ou publiez une annonce depuis votre compte.</p>` : ""}
     <h2>Explorer par catégorie</h2>
     <div class="horizontal">${TYPES.map((name, index) => `<button class="tile" data-filter-type="${escapeHTML(name)}"><b aria-hidden="true">${["🏢","🏡","🛋️","👥","🏪","🏞️","💼","🛏️"][index]}</b>${escapeHTML(name)}</button>`).join("")}</div>
+    ${saleListings.length ? `<h2>Terrains & biens à vendre</h2><div class="horizontal">${saleListings.map(card).join("")}</div>` : ""}
     ${dailyListings.length ? `<h2>Meublés & séjours courts</h2><div class="horizontal">${dailyListings.map(card).join("")}</div>` : ""}
-    <h2>Petits loyers</h2>
-    <div class="horizontal">${cheapest.map(card).join("")}</div>
+    ${cheapest.length ? `<h2>Petits loyers</h2><div class="horizontal">${cheapest.map(card).join("")}</div>` : ""}
     <h2>Nouveautés</h2>
     <div class="grid">${active.slice(0, 6).map(card).join("")}</div>`;
   } else if (tab === "list") {
@@ -1055,7 +1085,7 @@ function render() {
     const cities = [...new Set(active.map(item => item.city).filter(Boolean))].sort();
     const items = filtered();
     const hasActiveFilters = Boolean(typeFilter || cityFilter || maxPrice || rateFilter || directOnly || equipmentFilters.length || query.trim());
-    html = `<div class="section-title"><h2>Logements à louer</h2><div style="display:flex;gap:8px"><button class="ghost" data-tab="requests">Demandes</button><button class="ghost" data-tab="map">Carte</button></div></div>
+    html = `<div class="section-title"><h2>Logements & terrains</h2><div style="display:flex;gap:8px"><button class="ghost" data-tab="requests">Demandes</button><button class="ghost" data-tab="map">Carte</button></div></div>
     <div class="chips">${["Tous", ...TYPES].map(name => `<button class="ghost${(name === "Tous" && !typeFilter) || typeFilter === name ? " on" : ""}" data-filter-type="${name === "Tous" ? "" : escapeHTML(name)}">${escapeHTML(name)}</button>`).join("")}</div>
     <div class="chips">
       <button class="ghost${directOnly ? " on" : ""}" data-action="toggle-direct">Direct propriétaire</button>
@@ -1064,17 +1094,17 @@ function render() {
     <div class="filters">
       <select id="city-filter" aria-label="Filtrer par ville"><option value="">Toutes les villes</option>${cities.map(city => `<option value="${escapeHTML(city)}"${cityFilter === city ? " selected" : ""}>${escapeHTML(city)}</option>`).join("")}</select>
       <input id="price-filter" type="number" min="0" step="5000" value="${escapeHTML(maxPrice)}" placeholder="Budget max" aria-label="Budget maximum en FCFA">
-      <select id="rate-filter" aria-label="Filtrer par type de tarif"><option value=""${rateFilter === "" ? " selected" : ""}>Tous les tarifs</option><option value="month"${rateFilter === "month" ? " selected" : ""}>Par mois</option><option value="day"${rateFilter === "day" ? " selected" : ""}>Par jour</option></select>
+      <select id="rate-filter" aria-label="Filtrer par type de transaction"><option value=""${rateFilter === "" ? " selected" : ""}>Tout (location & vente)</option><option value="month"${rateFilter === "month" ? " selected" : ""}>Location / mois</option><option value="day"${rateFilter === "day" ? " selected" : ""}>Location / jour</option><option value="sale"${rateFilter === "sale" ? " selected" : ""}>À vendre</option></select>
       <select id="sort-filter" aria-label="Trier les annonces"><option value="recent"${sort === "recent" ? " selected" : ""}>Plus récentes</option><option value="price"${sort === "price" ? " selected" : ""}>Prix croissant</option><option value="price-desc"${sort === "price-desc" ? " selected" : ""}>Prix décroissant</option><option value="area"${sort === "area" ? " selected" : ""}>Surface</option></select>
     </div>
     ${renderCompareBanner()}
     <p class="muted">${isLoadingListings ? "Chargement…" : `${items.length} annonce${items.length === 1 ? "" : "s"}`}${hasActiveFilters ? ` · <button class="ghost" type="button" data-action="save-search" style="padding:3px 9px;font-size:13px">Sauvegarder la recherche</button> <button class="ghost" type="button" data-action="reset-filters" style="padding:3px 9px;font-size:13px">Réinitialiser</button>` : ""}</p>
     ${remoteError ? `<div class="empty" role="alert">Impossible de charger les annonces partagées : ${escapeHTML(remoteError)}</div>` : ""}
-    ${!isLoadingListings && items.length ? `<div class="grid">${items.map(card).join("")}</div>` : (!isLoadingListings ? `<div class="empty">Aucun logement ne correspond. Essayez d’élargir votre recherche.${hasActiveFilters ? `<br><br><button class="ghost" type="button" data-action="reset-filters">Tout afficher</button>` : ""}</div>` : "")}`;
+    ${!isLoadingListings && items.length ? `<div class="grid">${items.map(card).join("")}</div>` : (!isLoadingListings ? `<div class="empty">Aucune annonce ne correspond. Essayez d’élargir votre recherche.${hasActiveFilters ? `<br><br><button class="ghost" type="button" data-action="reset-filters">Tout afficher</button>` : ""}</div>` : "")}`;
   } else if (tab === "requests") {
     const session = currentSession();
-    html = `<div class="section-title"><h2>Demandes de logements</h2><button class="btn" data-action="open-request">+ Publier ma recherche</button></div>
-    <p class="muted">Locataires à la recherche d’un bien en Côte d’Ivoire. Propriétaires et démarcheurs, contactez-les directement.</p>
+    html = `<div class="section-title"><h2>Demandes de recherche</h2><button class="btn" data-action="open-request">+ Publier ma recherche</button></div>
+    <p class="muted">Personnes à la recherche d’un logement ou d’un terrain en Côte d’Ivoire. Contactez-les directement.</p>
     ${isLoadingRequests ? `<p class="empty" role="status">Chargement des demandes…</p>` : ""}
     ${requestsError ? `<div class="empty" role="status">${escapeHTML(requestsError)}</div>` : ""}
     ${!isLoadingRequests && !requestsError && !requests.length ? `<div class="empty">Aucune recherche publiée pour le moment. Soyez le premier à publier votre besoin !</div>` : ""}
@@ -1082,16 +1112,19 @@ function render() {
       const phoneDigits = cleanPhoneDigits(req.phone);
       const isMine = session && String(req.requester_id) === String(session.user?.id);
       const age = formatAge(req.created_at);
+      const reqBudget = Number(req.max_price) > 0
+        ? `${money(req.max_price)} <small>${req.rate_period === "sale" ? "max (achat)" : req.rate_period === "day" ? "/jour max" : "/mois max"}</small>`
+        : `Budget à discuter <small>${req.rate_period === "sale" ? "(Achat)" : ""}</small>`;
       return `<article class="request-card">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
           <strong>Cherche : ${escapeHTML(req.type)}</strong>
           ${age ? `<small class="muted">${escapeHTML(age)}</small>` : ""}
         </div>
-        <div class="price">${money(req.max_price)} <small>${req.rate_period === "day" ? "/jour max" : "/mois max"}</small></div>
+        <div class="price">${reqBudget}</div>
         <div class="muted">📍 ${req.district ? `${escapeHTML(req.district)}, ` : ""}${escapeHTML(req.city)}</div>
         ${req.details ? `<p style="margin:0;font-size:14px">${escapeHTML(req.details)}</p>` : ""}
         <div class="contact-actions">
-          <a class="btn" href="https://wa.me/${escapeHTML(phoneDigits)}?text=${encodeURIComponent(`Bonjour, j’ai vu votre recherche (${req.type} à ${req.city}, budget ${money(req.max_price)}) sur Ma maison.`)}" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="btn" href="https://wa.me/${escapeHTML(phoneDigits)}?text=${encodeURIComponent(`Bonjour, j’ai vu votre recherche (${req.type} à ${req.city}) sur Ma maison.`)}" target="_blank" rel="noopener">WhatsApp</a>
           <a class="ghost" href="tel:+${escapeHTML(phoneDigits)}">Appeler</a>
         </div>
         ${isMine ? `<button class="ghost" type="button" data-delete-request="${escapeHTML(req.id)}" style="color:var(--red)">Supprimer ma demande</button>` : ""}
@@ -1101,9 +1134,9 @@ function render() {
     const items = filtered();
     const withLocation = items.filter(hasCoordinates);
     const hasActiveFilters = Boolean(typeFilter || cityFilter || maxPrice || rateFilter || directOnly || equipmentFilters.length || query.trim());
-    html = `<div class="section-title"><h2>Carte des logements</h2><button class="ghost" data-tab="list">Liste</button></div>
+    html = `<div class="section-title"><h2>Carte des annonces</h2><button class="ghost" data-tab="list">Liste</button></div>
     <p class="muted">Les repères sont approximatifs et placés par les propriétaires.${hasActiveFilters ? ` (Filtres actifs · <button class="ghost" type="button" data-action="reset-filters" style="padding:2px 8px;font-size:12px">Réinitialiser</button>)` : ""}</p>
-    <div id="results-map" class="map" role="application" aria-label="Carte des logements"></div>
+    <div id="results-map" class="map" role="application" aria-label="Carte des annonces"></div>
     ${withLocation.length
       ? `<p class="muted">${withLocation.length} annonce${withLocation.length === 1 ? "" : "s"} sur la carte. Les annonces sans emplacement choisi ne sont pas affichées.</p>`
       : `<div class="empty">Aucune annonce ne correspond sur la carte.</div>`}
@@ -1129,7 +1162,7 @@ function render() {
     <button class="account-row" data-action="install"><span>${installed ? "Ma maison est installée" : "Installer Ma maison sur ce téléphone"}</span>${installed ? "✓" : "›"}</button>
     ${!isNativeApp ? `<a class="account-row" style="text-decoration:none;color:inherit" href="${escapeHTML(ANDROID_APK_URL)}" download="Ma-Maison.apk"><span>⬇ Télécharger l’application Android (.apk)</span>›</a>` : ""}
     ${accountStatus}
-    <button class="account-row" data-tab="requests"><span>Espace « Je cherche un logement »</span>›</button>
+    <button class="account-row" data-tab="requests"><span>Espace « Je cherche un bien »</span>›</button>
     <a class="btn" href="https://wa.me/${SUPPORT_WA}" target="_blank" rel="noopener">Contacter l’assistance sur WhatsApp</a>
     <h2>Mon compte</h2>
     <button class="account-row" data-action="profile"><span>Modifier mon profil</span>›</button>
@@ -1153,7 +1186,7 @@ function renderResultsMap() {
   const located = filtered().filter(hasCoordinates);
   const markers = located.map(item => {
     const marker = L.marker([Number(item.latitude), Number(item.longitude)]).addTo(resultsMap);
-    marker.bindPopup(`<strong>${escapeHTML(item.title)}</strong><br>${escapeHTML(item.district)}, ${escapeHTML(item.city)}<br>${money(item.price)} ${getRateUnit(item)}<br><button class="btn" type="button" data-open="${escapeHTML(item.id)}">Voir l’annonce</button>`);
+    marker.bindPopup(`<strong>${escapeHTML(item.title)}</strong><br>${escapeHTML(item.district)}, ${escapeHTML(item.city)}<br>${escapeHTML(formatPricePlain(item))}<br><button class="btn" type="button" data-open="${escapeHTML(item.id)}">Voir l’annonce</button>`);
     return marker;
   });
   if (markers.length) resultsMap.fitBounds(L.featureGroup(markers).getBounds().pad(0.15), { maxZoom: 14 });
@@ -1197,6 +1230,7 @@ function openListing(id, sourceList = null) {
     || adminListings.find(entry => String(entry.id) === String(id));
   if (!item) return;
   const accountRequired = hasBackend();
+  const isSale = getRatePeriod(item) === "sale";
   const cover = (Array.isArray(item.media) ? item.media : []).find(entry => entry && entry.type === "image" && safeMediaUrl(entry));
   const mediaGallery = Array.isArray(item.media) && item.media.length
     ? `<div class="media-gallery">${item.media.map(entry => {
@@ -1231,7 +1265,7 @@ function openListing(id, sourceList = null) {
   const mapsHref = hasCoordinates(item)
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.latitude},${item.longitude}`)}`
     : "";
-  const reportHref = `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(`Bonjour, je souhaite signaler une annonce suspecte ou déjà louée : ${item.title} (${item.district}, ${item.city}) — ID ${item.id}`)}`;
+  const reportHref = `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(`Bonjour, je souhaite signaler une annonce suspecte ou déjà prise : ${item.title} (${item.district}, ${item.city}) — ID ${item.id}`)}`;
   const isCompared = compareIds.includes(String(item.id));
 
   $("detail-content").innerHTML = `<button class="ghost close" data-action="close-detail">Fermer</button>
@@ -1239,20 +1273,20 @@ function openListing(id, sourceList = null) {
       ${cover
         ? `<img class="detail-cover-img" src="${escapeHTML(safeMediaUrl(cover))}" alt="Photo de ${escapeHTML(item.title)}">`
         : `<span aria-hidden="true">${escapeHTML(item.emoji || "🏠")}</span>`}
-      ${item.is_available === false ? `<span class="badge-rented">Loué</span>` : ""}
+      ${item.is_available === false ? `<span class="badge-rented">${isSale ? "Vendu" : "Loué"}</span>` : ""}
       ${ageText ? `<span class="badge-age">${escapeHTML(ageText)}</span>` : ""}
     </div>
     <h2>${escapeHTML(item.title)}</h2>
-    <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
-    <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)}${Number(item.area) > 0 ? ` · ${escapeHTML(item.area)} m²` : ""}${item.rooms ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
+    <div class="price">${formatPriceHTML(item)}</div>
+    <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)}${Number(item.area) > 0 ? ` · ${escapeHTML(item.area)} m²` : ""}${item.type !== "Terrain" && Number(item.rooms) > 0 ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
     ${ownerCard}
-    ${item.is_available === false ? `<div class="caution-box" role="status"><strong>Statut :</strong> Ce logement est actuellement marqué comme déjà loué.</div>` : ""}
-    ${expired ? `<div class="caution-box" role="status"><strong>Annonce ancienne :</strong> Publiée il y a plus de 30 jours. Vérifiez auprès du propriétaire si le logement est toujours libre.</div>` : ""}
+    ${item.is_available === false ? `<div class="caution-box" role="status"><strong>Statut :</strong> Ce bien est actuellement marqué comme déjà ${isSale ? "vendu" : "loué"}.</div>` : ""}
+    ${expired ? `<div class="caution-box" role="status"><strong>Annonce ancienne :</strong> Publiée il y a plus de 30 jours. Vérifiez auprès du propriétaire si ce bien est toujours disponible.</div>` : ""}
     ${(publisherType || visitFee) ? `<div class="caution-box">
       ${publisherType === "direct" ? "<strong>Direct propriétaire</strong> (0 frais d’agence)" : publisherType === "agency" ? "<strong>Agence / Démarcheur</strong>" : ""}
       ${visitFee ? `${publisherType ? " · " : ""}<strong>Frais de visite :</strong> ${escapeHTML(visitFee)}` : ""}
     </div>` : ""}
-    ${caution ? `<div class="caution-box"><strong>Caution / avance :</strong> ${escapeHTML(caution)}${entryTotal ? `<br><strong>Total estimé pour entrer :</strong> ${escapeHTML(entryTotal)}` : ""}</div>` : ""}
+    ${(caution && !isSale) ? `<div class="caution-box"><strong>Caution / avance :</strong> ${escapeHTML(caution)}${entryTotal ? `<br><strong>Total estimé pour entrer :</strong> ${escapeHTML(entryTotal)}` : ""}</div>` : ""}
     ${item.description ? `<div class="description-box">${escapeHTML(item.description)}</div>` : ""}
     ${mediaGallery}
     <div class="tags">${tags.map(tag => `<span${/^direct\s+propri/i.test(tag) ? ' class="tag-direct"' : ""}>${escapeHTML(tag)}</span>`).join("")}</div>
@@ -1266,7 +1300,7 @@ function openListing(id, sourceList = null) {
       <button class="ghost" data-action="poster" data-id="${escapeHTML(item.id)}">Affiche WhatsApp</button>
     </div>
     <button class="ghost" data-compare="${escapeHTML(item.id)}">${isCompared ? "Retirer du comparateur" : "Ajouter au comparateur"}</button>
-    <div class="safety-note">Conseil sécurité : n’envoyez <strong>jamais</strong> d’argent (frais de visite, carburant ou caution) par Wave, Orange Money, MTN MoMo ou Moov Money avant d’avoir visité le logement sur place.</div>
+    <div class="safety-note">Conseil sécurité : n’envoyez <strong>jamais</strong> d’argent (frais de visite, acompte ou caution) par Wave, Orange Money, MTN MoMo ou Moov Money avant d’avoir visité sur place et vérifié les documents.</div>
     <form id="visit-form">
       <h3>Demander une visite</h3>
       <p class="muted">${accountRequired ? "Connectez-vous pour transmettre la demande au propriétaire." : "La demande reste enregistrée uniquement sur cet appareil."}</p>
@@ -1303,20 +1337,20 @@ function openListing(id, sourceList = null) {
 
 function openCompareModal() {
   const items = compareIds.map(id => listings.find(l => String(l.id) === id)).filter(Boolean);
-  if (items.length < 2) { showMessage("Comparateur", "Sélectionnez au moins 2 logements à comparer."); return; }
+  if (items.length < 2) { showMessage("Comparateur", "Sélectionnez au moins 2 annonces à comparer."); return; }
   const rows = [
-    ["Loyer", item => `<strong>${money(item.price)}</strong> <small>${getRateUnit(item)}</small>`],
-    ["Caution", item => escapeHTML(getCautionValue(item) || "Non précisée")],
+    ["Prix", item => `<strong>${formatPriceHTML(item)}</strong>`],
+    ["Caution", item => getRatePeriod(item) === "sale" ? "—" : escapeHTML(getCautionValue(item) || "Non précisée")],
     ["Total entrée", item => escapeHTML(estimateEntryTotal(item.price, getRatePeriod(item), getCautionValue(item)) || "—")],
     ["Publié par", item => getPublisherType(item) === "direct" ? "Direct propriétaire" : getPublisherType(item) === "agency" ? "Agence / Démarcheur" : "—"],
     ["Frais visite", item => escapeHTML(getVisitFee(item) || "—")],
     ["Quartier", item => `${escapeHTML(item.district)}, ${escapeHTML(item.city)}`],
-    ["Surface / Pièces", item => `${Number(item.area) > 0 ? `${escapeHTML(item.area)} m² · ` : ""}${escapeHTML(item.rooms || 1)} p.`],
+    ["Surface / Pièces", item => `${Number(item.area) > 0 ? `${escapeHTML(item.area)} m²` : "—"}${item.type !== "Terrain" && Number(item.rooms) > 0 ? ` · ${escapeHTML(item.rooms)} p.` : ""}`],
     ["Critères", item => escapeHTML((Array.isArray(item.tags) ? item.tags : []).filter(t => EQUIPMENT_TAGS.includes(t)).join(", ") || "—")]
   ];
   $("message-content").innerHTML = `
     <button class="ghost close" type="button" data-action="close-message">Fermer</button>
-    <h2>Comparaison (${items.length} logements)</h2>
+    <h2>Comparaison (${items.length} annonces)</h2>
     <div class="compare-wrap">
       <table class="compare-table">
         <thead><tr><th>Critère</th>${items.map(item => `<td><strong>${escapeHTML(item.title)}</strong></td>`).join("")}</tr></thead>
@@ -1338,7 +1372,7 @@ function navigate(next) {
 document.addEventListener("click", async event => {
   if (event.target.matches("#detail-content .media-gallery img, #detail-content .detail-cover-img")) {
     const src = event.target.getAttribute("src");
-    const alt = event.target.getAttribute("alt") || "Photo du logement";
+    const alt = event.target.getAttribute("alt") || "Photo du bien";
     if (src) {
       $("message-content").innerHTML = `<button class="ghost close" type="button" data-action="close-message">Fermer</button><img class="zoom-img" src="${escapeHTML(src)}" alt="${escapeHTML(alt)}">`;
       $("message-dialog").showModal();
@@ -1454,7 +1488,7 @@ document.addEventListener("click", async event => {
   if (target.dataset.compare !== undefined) {
     const id = String(target.dataset.compare);
     if (compareIds.includes(id)) compareIds = compareIds.filter(x => x !== id);
-    else if (compareIds.length >= 3) { showMessage("Comparateur plein", "Vous pouvez comparer 3 logements maximum. Retirez-en un d’abord."); return; }
+    else if (compareIds.length >= 3) { showMessage("Comparateur plein", "Vous pouvez comparer 3 annonces maximum. Retirez-en une d’abord."); return; }
     else compareIds = [...compareIds, id];
     save("ma-maison-compare", compareIds);
     if ($("detail-dialog").open) openListing(id);
@@ -1541,11 +1575,12 @@ document.addEventListener("click", async event => {
     try {
       await backend.updateListing(id, { is_available: nextAvailability, updated_at: new Date().toISOString() });
       item.is_available = nextAvailability;
+      const isSale = getRatePeriod(item) === "sale";
       const row = target.closest(".account-listing");
       const label = row?.querySelector("span");
-      if (label) label.innerHTML = `<strong>${escapeHTML(item.title)}</strong> — ${money(item.price)} ${getRateUnit(item)}${nextAvailability ? "" : " · Loué"}`;
+      if (label) label.innerHTML = `<strong>${escapeHTML(item.title)}</strong> — ${escapeHTML(formatPricePlain(item))}${nextAvailability ? "" : ` · ${isSale ? "Vendu" : "Loué"}`}`;
       target.dataset.nextAvailability = String(!nextAvailability);
-      target.textContent = nextAvailability ? "Marquer loué" : "Remettre en location";
+      target.textContent = nextAvailability ? (isSale ? "Marquer vendu" : "Marquer loué") : "Remettre disponible";
       target.disabled = false;
       render();
     } catch (error) { target.disabled = false; showMessage("Statut non modifié", error.message); }
@@ -1615,8 +1650,9 @@ document.addEventListener("click", async event => {
       directOnly = !directOnly; render(); break;
     case "save-search": {
       const parts = [
-        typeFilter || "Logements", cityFilter || "", directOnly ? "Direct proprio" : "",
-        rateFilter === "day" ? "Par jour" : "", maxPrice ? `≤ ${money(maxPrice)}` : "",
+        typeFilter || "Annonces", cityFilter || "", directOnly ? "Direct proprio" : "",
+        rateFilter === "sale" ? "À vendre" : rateFilter === "day" ? "Par jour" : "",
+        maxPrice ? `≤ ${money(maxPrice)}` : "",
         ...equipmentFilters, query.trim() ? `"${query.trim()}"` : ""
       ].filter(Boolean);
       const label = parts.join(" · ");
@@ -1780,16 +1816,17 @@ document.addEventListener("click", async event => {
           ? items.map(item => {
               const expired = isListingExpired(item);
               const daysLeft = getDaysLeft(item);
+              const isSale = getRatePeriod(item) === "sale";
               const statusNote = item.is_available === false
-                ? " · Loué"
+                ? (isSale ? " · Vendu" : " · Loué")
                 : expired
                   ? " · Expirée (>30j)"
                   : ` · Expire dans ${daysLeft}j`;
               return `<div class="account-listing">
-                <span><strong>${escapeHTML(item.title)}</strong> — ${money(item.price)} ${getRateUnit(item)}${statusNote}</span>
+                <span><strong>${escapeHTML(item.title)}</strong> — ${escapeHTML(formatPricePlain(item))}${statusNote}</span>
                 <div class="listing-actions">
                   ${(expired || daysLeft <= 10) ? `<button class="btn" data-renew="${escapeHTML(item.id)}">Renouveler 30j</button>` : ""}
-                  <button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available === false}">${item.is_available === false ? "Remettre en location" : "Marquer loué"}</button>
+                  <button class="ghost" data-availability="${escapeHTML(item.id)}" data-next-availability="${item.is_available === false}">${item.is_available === false ? "Remettre disponible" : (isSale ? "Marquer vendu" : "Marquer loué")}</button>
                   <button class="ghost" data-edit-listing="${escapeHTML(item.id)}">Modifier</button>
                   <button class="ghost" data-delete="${escapeHTML(item.id)}">Supprimer</button>
                 </div>
@@ -1804,7 +1841,7 @@ document.addEventListener("click", async event => {
         const visits = await backend.getReceivedVisits();
         $("message-content").innerHTML = `<h2>Demandes reçues</h2>${visits.length
           ? visits.map(visit => {
-              const title = visit.listing?.title || "Logement";
+              const title = visit.listing?.title || "Annonce";
               const confirmMsg = `Bonjour ${visit.name}, votre demande de visite pour "${title}" le ${visit.visit_date} est confirmée !`;
               const mailHref = `mailto:${encodeURIComponent(visit.email)}?subject=${encodeURIComponent(`Confirmation de visite — ${title}`)}&body=${encodeURIComponent(confirmMsg)}`;
               const waHref = `https://wa.me/?text=${encodeURIComponent(confirmMsg)}`;
@@ -1851,7 +1888,7 @@ document.addEventListener("click", async event => {
       const shareText = [
         `🏠 ${item.title}`,
         `📍 ${item.district}, ${item.city}`,
-        `💰 ${money(item.price)}${getRateUnit(item)}${caution ? ` (${caution})` : ""}`,
+        `💰 ${formatPricePlain(item)}${caution && getRatePeriod(item) !== "sale" ? ` (${caution})` : ""}`,
         pubType === "direct" ? "✅ Direct propriétaire (0 frais d’agence)" : ""
       ].filter(Boolean).join("\n");
 
@@ -1875,7 +1912,16 @@ document.addEventListener("change", event => {
   if (event.target.id === "price-filter") { maxPrice = event.target.value; render(); }
   if (event.target.id === "rate-filter") { rateFilter = event.target.value; render(); }
   if (event.target.id === "sort-filter") { sort = event.target.value; render(); }
-  if (event.target.name === "rate_period") { updatePriceLabel(); updateEntryTotalPreview(); }
+  if (event.target.name === "type" && event.target.closest("#publish-form")) {
+    const form = $("publish-form");
+    if (!editingListing) {
+      form.elements.rate_period.value = event.target.value === "Terrain" ? "sale" : "month";
+    }
+    syncPublishFormByType();
+  }
+  if (event.target.name === "rate_period" && event.target.closest("#publish-form")) {
+    syncPublishFormByType();
+  }
 });
 
 document.addEventListener("input", event => {
@@ -1901,17 +1947,57 @@ $("message-dialog").addEventListener("close", () => {
   if (posterPreviewUrl) { URL.revokeObjectURL(posterPreviewUrl); posterPreviewUrl = ""; }
 });
 
+function renderEquipmentChoices(isTerrain, preselected = null) {
+  const checkedSet = preselected instanceof Set
+    ? preselected
+    : new Set(Array.from(document.querySelectorAll('#equipment-choices input[type="checkbox"]:checked')).map(cb => cb.value.toLowerCase()));
+  const list = isTerrain ? TERRAIN_TAGS : HOUSING_TAGS;
+  $("equipment-choices").innerHTML = list.map(name =>
+    `<label class="equip-chip"><input type="checkbox" value="${escapeHTML(name)}"${checkedSet.has(name.toLowerCase()) ? " checked" : ""}><span>${escapeHTML(name)}</span></label>`
+  ).join("");
+  $("criteria-label").innerHTML = isTerrain
+    ? `Documents & critères terrain (Côte d’Ivoire) <small class="muted">Facultatif</small>`
+    : `Équipements et critères (Côte d’Ivoire) <small class="muted">Facultatif</small>`;
+}
+
+function syncPublishFormByType(preselectedTags = null) {
+  const form = $("publish-form");
+  const isTerrain = form.elements.type.value === "Terrain";
+  const ratePeriod = form.elements.rate_period.value;
+  const isSale = ratePeriod === "sale";
+
+  $("caution-section").hidden = isTerrain || isSale;
+  $("rooms-label").hidden = isTerrain;
+  form.elements.title.placeholder = isTerrain
+    ? "Ex. Terrain 500 m² loti avec ACD à Bingerville"
+    : "Ex. Studio américain climatisé bord goudron";
+  form.elements.price.placeholder = isSale ? "Ex. 8500000" : (ratePeriod === "day" ? "Ex. 25000" : "Ex. 150000");
+
+  updatePriceLabel();
+  updateEntryTotalPreview();
+  renderEquipmentChoices(isTerrain, preselectedTags);
+}
+
 function updatePriceLabel() {
   const ratePeriod = $("publish-form").elements.rate_period.value;
-  $("price-label-text").textContent = ratePeriod === "day" ? "Tarif par jour (FCFA)" : "Loyer mensuel (FCFA)";
+  $("price-label-text").textContent = ratePeriod === "sale"
+    ? "Prix de vente (FCFA)"
+    : ratePeriod === "day"
+      ? "Tarif par jour (FCFA)"
+      : "Loyer mensuel (FCFA)";
 }
 
 function updateEntryTotalPreview() {
   const form = $("publish-form");
   const total = estimateEntryTotal(form.elements.price.value, form.elements.rate_period.value, form.elements.caution.value);
   const box = $("entry-total-preview");
-  if (total) { box.hidden = false; box.innerHTML = `<strong>Total estimé pour entrer :</strong> ${escapeHTML(total)}`; }
-  else { box.hidden = true; box.textContent = ""; }
+  if (total && !$("caution-section").hidden) {
+    box.hidden = false;
+    box.innerHTML = `<strong>Total estimé pour entrer :</strong> ${escapeHTML(total)}`;
+  } else {
+    box.hidden = true;
+    box.textContent = "";
+  }
 }
 
 function updatePhotoCountHint() {
@@ -1989,10 +2075,9 @@ function resetPublishEditor() {
   Object.keys(previewUrlsByField).forEach(key => { previewUrlsByField[key].forEach(url => URL.revokeObjectURL(url)); previewUrlsByField[key] = []; });
   $("photo-preview").innerHTML = ""; $("video-preview").innerHTML = ""; $("publish-status").textContent = "";
   $("publish-heading").textContent = "Publier une annonce"; $("publish-submit").textContent = "Enregistrer l’annonce";
-  document.querySelectorAll('#equipment-choices input[type="checkbox"]').forEach(cb => { cb.checked = false; });
-  updatePriceLabel(); updateEntryTotalPreview();
   if (listingMap) { listingMap.remove(); listingMap = null; listingMarker = null; }
   editingListing = null; existingMedia = []; removedMedia = [];
+  syncPublishFormByType(new Set());
   renderExistingMedia(); updatePhotoCountHint();
 }
 
@@ -2009,19 +2094,18 @@ function openListingEditor(item) {
   existingMedia = Array.isArray(item.media) ? [...item.media] : [];
   removedMedia = []; selectedPhotos = []; selectedVideo = null; pendingReplaceTarget = null;
   const form = $("publish-form");
-  for (const name of ["title", "type", "city", "district", "price", "rooms", "phone", "description"]) {
+  for (const name of ["title", "type", "city", "district", "phone", "description"]) {
     form.elements[name].value = item[name] ?? "";
   }
+  form.elements.price.value = Number(item.price) > 0 ? item.price : "";
   form.elements.area.value = Number(item.area) > 0 ? item.area : "";
+  form.elements.rooms.value = Number(item.rooms) > 0 ? item.rooms : "";
   form.elements.publisher_type.value = getPublisherType(item) || "direct";
   form.elements.visit_fee.value = getVisitFee(item);
   form.elements.rate_period.value = getRatePeriod(item);
   form.elements.caution.value = getCautionValue(item);
   const itemTags = new Set((Array.isArray(item.tags) ? item.tags : []).map(t => String(t).toLowerCase()));
-  document.querySelectorAll('#equipment-choices input[type="checkbox"]').forEach(cb => {
-    cb.checked = itemTags.has(cb.value.toLowerCase());
-  });
-  updatePriceLabel(); updateEntryTotalPreview();
+  syncPublishFormByType(itemTags);
   $("publish-heading").textContent = "Modifier l’annonce";
   $("publish-submit").textContent = "Enregistrer les modifications";
   $("publish-status").textContent = ""; $("listing-photos").value = ""; $("listing-video").value = "";
@@ -2118,7 +2202,7 @@ $("auth-form").addEventListener("submit", async event => {
     }
     $("auth-dialog").close();
     render();
-    if (pendingPublish) { pendingPublish = false; $("publish-dialog").showModal(); initLocationPicker(); }
+    if (pendingPublish) { pendingPublish = false; resetPublishEditor(); $("publish-dialog").showModal(); initLocationPicker(); }
     else if (pendingRequest) { pendingRequest = false; $("request-form").reset(); $("request-dialog").showModal(); }
     await refreshAdminStatus();
     await refreshRemoteProfile();
@@ -2161,6 +2245,7 @@ $("request-form").addEventListener("submit", async event => {
   const form = event.currentTarget;
   const data = new FormData(form);
   const digits = normalizeCIPhone(data.get("phone"));
+  const rawMaxPrice = String(data.get("max_price") || "").trim();
   const session = currentSession();
   if (!hasBackend() || !session) { showMessage("Connexion requise", "Connectez-vous pour publier votre recherche."); return; }
   if (digits.length < 10 || digits.length > 15) { showMessage("Numéro invalide", "Saisissez un numéro valide, ex. 07 00 00 00 00 ou +225 07 00 00 00 00."); return; }
@@ -2174,7 +2259,7 @@ $("request-form").addEventListener("submit", async event => {
       city: String(data.get("city")).trim(),
       district: String(data.get("district") || "").trim(),
       rate_period: String(data.get("rate_period") || "month"),
-      max_price: Number(data.get("max_price")),
+      max_price: rawMaxPrice ? Number(rawMaxPrice) : 0,
       details: String(data.get("details") || "").trim(),
       phone: digits
     };
@@ -2195,10 +2280,14 @@ $("publish-form").addEventListener("submit", async event => {
   const data = new FormData(form);
   const digits = normalizeCIPhone(data.get("phone"));
   const title = String(data.get("title")).trim();
+  const listingType = String(data.get("type"));
+  const isTerrain = listingType === "Terrain";
   const description = String(data.get("description") || "").trim();
+  const rawPrice = String(data.get("price") || "").trim();
   const rawArea = String(data.get("area") || "").trim();
+  const rawRooms = String(data.get("rooms") || "").trim();
   const ratePeriod = String(data.get("rate_period") || "month");
-  const caution = String(data.get("caution") || "").trim();
+  const caution = (isTerrain || ratePeriod === "sale") ? "" : String(data.get("caution") || "").trim();
   const publisherType = String(data.get("publisher_type") || "direct");
   const visitFee = String(data.get("visit_fee") || "").trim();
   const selectedEquipment = Array.from(document.querySelectorAll('#equipment-choices input[type="checkbox"]:checked')).map(cb => cb.value);
@@ -2224,9 +2313,11 @@ $("publish-form").addEventListener("submit", async event => {
   const nowIso = new Date().toISOString();
 
   const item = {
-    id: listingId, owner_id: ownerId, title, description, type: data.get("type"),
+    id: listingId, owner_id: ownerId, title, description, type: listingType,
     city: String(data.get("city")).trim(), district: String(data.get("district")).trim(),
-    price: Number(data.get("price")), area: rawArea ? Number(rawArea) : null, rooms: Number(data.get("rooms")),
+    price: rawPrice ? Number(rawPrice) : null,
+    area: rawArea ? Number(rawArea) : null,
+    rooms: isTerrain ? 0 : (rawRooms ? Number(rawRooms) : 0),
     phone: digits, ...coordinates, updated_at: nowIso,
     tags: buildListingTags(editingListing?.tags, ratePeriod, caution, selectedEquipment, publisherType, visitFee),
     media: [...existingMedia]
@@ -2295,9 +2386,7 @@ $("publish-form").addEventListener("submit", async event => {
 $("publish-form").elements.type.innerHTML = TYPES.map(name => `<option>${escapeHTML(name)}</option>`).join("");
 $("request-form").elements.type.innerHTML = TYPES.map(name => `<option>${escapeHTML(name)}</option>`).join("");
 $("ci-cities").innerHTML = CI_CITIES.map(city => `<option value="${escapeHTML(city)}">`).join("");
-$("equipment-choices").innerHTML = EQUIPMENT_TAGS.map(name =>
-  `<label class="equip-chip"><input type="checkbox" value="${escapeHTML(name)}"><span>${escapeHTML(name)}</span></label>`
-).join("");
+syncPublishFormByType(new Set());
 document.documentElement.dataset.theme = load("ma-maison-theme", "light");
 
 function maybeOpenSharedListing() {
