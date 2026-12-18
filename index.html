@@ -37,7 +37,7 @@ main{max-width:760px;margin:auto;padding:0 14px}
 .hero h1{font-size:26px;line-height:1.15;margin:0 0 8px}
 .hero p{margin:0 0 16px}
 .hero-actions{display:flex;flex-wrap:wrap;gap:10px}
-.hero-actions button{background:#fff;color:#075b49}
+.hero-actions button,.hero-actions a{background:#fff;color:#075b49}
 h2{font-size:21px;line-height:1.2;margin:20px 0 12px}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .filters>*{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -289,6 +289,7 @@ dialog::backdrop{background:#102023a8}
 "use strict";
 const SUPPORT_WA = "2250574531962";
 const PUBLIC_APP_URL = "https://ma-maison-nu.vercel.app/";
+const ANDROID_APK_URL = "https://github.com/christsalomon2006-cloud/ma-maison/releases/download/latest/Ma-Maison.apk";
 const LISTING_EXPIRY_DAYS = 30;
 
 const TYPES = ["Appartement","Maison","Studio","Colocation","Magasin","Terrain","Bureau","Chambre meublée"];
@@ -1014,6 +1015,7 @@ function render() {
   if (favLabel) favLabel.textContent = favCount > 0 ? `Favoris (${favCount})` : "Favoris";
 
   const view = $("view");
+  const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
   let html = "";
 
   if (tab === "home") {
@@ -1027,6 +1029,7 @@ function render() {
         <button class="btn" data-tab="list">Découvrir les logements</button>
         <button class="btn" data-tab="map">Voir la carte</button>
         <button class="btn" data-tab="requests">Je cherche un logement</button>
+        ${!isNativeApp ? `<a class="btn" href="${escapeHTML(ANDROID_APK_URL)}" download="Ma-Maison.apk">⬇ Télécharger l’app Android</a>` : ""}
       </div>
     </section>
     <div class="chips">
@@ -1112,7 +1115,7 @@ function render() {
     html = renderAdminView();
   } else {
     const session = currentSession();
-    const installed = Boolean(window.Capacitor?.isNativePlatform?.()) || window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const installed = isNativeApp || window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
     const accountStatus = !hasBackend()
       ? `<p class="empty">La base de données Supabase n’est pas encore configurée. Les annonces ne peuvent pas être chargées.</p>`
       : session
@@ -1124,6 +1127,7 @@ function render() {
       : `<div class="avatar avatar-placeholder">${escapeHTML((profile.name || session?.user?.email || "M").slice(0, 1).toUpperCase())}</div>`;
     html = `<div class="profile-head">${avatarHTML}<h2 style="margin:0">Bonjour${profile.name ? `, ${escapeHTML(profile.name)}` : ""} !</h2></div>
     <button class="account-row" data-action="install"><span>${installed ? "Ma maison est installée" : "Installer Ma maison sur ce téléphone"}</span>${installed ? "✓" : "›"}</button>
+    ${!isNativeApp ? `<a class="account-row" style="text-decoration:none;color:inherit" href="${escapeHTML(ANDROID_APK_URL)}" download="Ma-Maison.apk"><span>⬇ Télécharger l’application Android (.apk)</span>›</a>` : ""}
     ${accountStatus}
     <button class="account-row" data-tab="requests"><span>Espace « Je cherche un logement »</span>›</button>
     <a class="btn" href="https://wa.me/${SUPPORT_WA}" target="_blank" rel="noopener">Contacter l’assistance sur WhatsApp</a>
