@@ -223,7 +223,7 @@ dialog::backdrop{background:#102023a8}
     <label>Description libre <small class="muted">Facultatif (800 caractères max)</small>
       <textarea name="description" rows="4" maxlength="800" placeholder="Ex. 2e étage, proche du goudron et de la pharmacie, quartier calme, eau 24h/24…"></textarea>
     </label>
-    <label>Surface (m²)<input required type="number" name="area" min="5" max="100000"></label>
+    <label>Surface (m²) <small class="muted">Facultatif</small><input type="number" name="area" min="5" max="100000" placeholder="Ex. 45"></label>
     <label>Nombre de pièces<input required type="number" name="rooms" min="0" max="30" value="1"></label>
     <label>Téléphone / WhatsApp (indicatif + numéro)<input required type="tel" name="phone" inputmode="tel" placeholder="+225 07 00 00 00 00"></label>
     <label>Photos (5 maximum)<input id="listing-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small id="photo-count-hint" class="muted">JPG, PNG ou WebP · compressées automatiquement</small></label>
@@ -601,7 +601,7 @@ async function generateWhatsAppPoster(item) {
   ctx.font = "30px system-ui, -apple-system, sans-serif";
   ctx.fillText(`📍 ${item.district}, ${item.city}`, 48, cursorY);
   cursorY += 46;
-  ctx.fillText(`🏠 ${item.type} · ${item.area} m²${item.rooms ? ` · ${item.rooms} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}`, 48, cursorY);
+  ctx.fillText(`🏠 ${item.type}${Number(item.area) > 0 ? ` · ${item.area} m²` : ""}${item.rooms ? ` · ${item.rooms} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}`, 48, cursorY);
   cursorY += 50;
 
   const caution = getCautionValue(item);
@@ -885,7 +885,7 @@ function card(item) {
     <div class="body">
       <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
       <h3>${escapeHTML(item.title)}</h3>
-      <div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²</div>
+      <div class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)}${Number(item.area) > 0 ? ` · ${escapeHTML(item.area)} m²` : ""}</div>
       <div class="tags">${tags.map(tag => `<span${/^direct\s+propri/i.test(tag) ? ' class="tag-direct"' : ""}>${escapeHTML(tag)}</span>`).join("")}</div>
       <div class="card-actions">
         <button class="btn" data-open="${escapeHTML(id)}">Voir le logement</button>
@@ -906,7 +906,7 @@ function filtered() {
     .sort((a, b) => {
       if (sort === "price") return Number(a.price) - Number(b.price);
       if (sort === "price-desc") return Number(b.price) - Number(a.price);
-      if (sort === "area") return Number(b.area) - Number(a.area);
+      if (sort === "area") return (Number(b.area) || 0) - (Number(a.area) || 0);
       return getListingTimestamp(b) - getListingTimestamp(a);
     });
 }
@@ -1244,7 +1244,7 @@ function openListing(id, sourceList = null) {
     </div>
     <h2>${escapeHTML(item.title)}</h2>
     <div class="price">${money(item.price)} <small>${getRateUnit(item)}</small></div>
-    <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)} · ${escapeHTML(item.area)} m²${item.rooms ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
+    <p class="muted">${escapeHTML(item.type)} · ${escapeHTML(item.district)}, ${escapeHTML(item.city)}${Number(item.area) > 0 ? ` · ${escapeHTML(item.area)} m²` : ""}${item.rooms ? ` · ${escapeHTML(item.rooms)} pièce${Number(item.rooms) > 1 ? "s" : ""}` : ""}</p>
     ${ownerCard}
     ${item.is_available === false ? `<div class="caution-box" role="status"><strong>Statut :</strong> Ce logement est actuellement marqué comme déjà loué.</div>` : ""}
     ${expired ? `<div class="caution-box" role="status"><strong>Annonce ancienne :</strong> Publiée il y a plus de 30 jours. Vérifiez auprès du propriétaire si le logement est toujours libre.</div>` : ""}
@@ -1311,7 +1311,7 @@ function openCompareModal() {
     ["Publié par", item => getPublisherType(item) === "direct" ? "Direct propriétaire" : getPublisherType(item) === "agency" ? "Agence / Démarcheur" : "—"],
     ["Frais visite", item => escapeHTML(getVisitFee(item) || "—")],
     ["Quartier", item => `${escapeHTML(item.district)}, ${escapeHTML(item.city)}`],
-    ["Surface / Pièces", item => `${escapeHTML(item.area)} m² · ${escapeHTML(item.rooms || 1)} p.`],
+    ["Surface / Pièces", item => `${Number(item.area) > 0 ? `${escapeHTML(item.area)} m² · ` : ""}${escapeHTML(item.rooms || 1)} p.`],
     ["Critères", item => escapeHTML((Array.isArray(item.tags) ? item.tags : []).filter(t => EQUIPMENT_TAGS.includes(t)).join(", ") || "—")]
   ];
   $("message-content").innerHTML = `
@@ -2009,9 +2009,10 @@ function openListingEditor(item) {
   existingMedia = Array.isArray(item.media) ? [...item.media] : [];
   removedMedia = []; selectedPhotos = []; selectedVideo = null; pendingReplaceTarget = null;
   const form = $("publish-form");
-  for (const name of ["title", "type", "city", "district", "price", "area", "rooms", "phone", "description"]) {
+  for (const name of ["title", "type", "city", "district", "price", "rooms", "phone", "description"]) {
     form.elements[name].value = item[name] ?? "";
   }
+  form.elements.area.value = Number(item.area) > 0 ? item.area : "";
   form.elements.publisher_type.value = getPublisherType(item) || "direct";
   form.elements.visit_fee.value = getVisitFee(item);
   form.elements.rate_period.value = getRatePeriod(item);
@@ -2195,6 +2196,7 @@ $("publish-form").addEventListener("submit", async event => {
   const digits = normalizeCIPhone(data.get("phone"));
   const title = String(data.get("title")).trim();
   const description = String(data.get("description") || "").trim();
+  const rawArea = String(data.get("area") || "").trim();
   const ratePeriod = String(data.get("rate_period") || "month");
   const caution = String(data.get("caution") || "").trim();
   const publisherType = String(data.get("publisher_type") || "direct");
@@ -2224,7 +2226,7 @@ $("publish-form").addEventListener("submit", async event => {
   const item = {
     id: listingId, owner_id: ownerId, title, description, type: data.get("type"),
     city: String(data.get("city")).trim(), district: String(data.get("district")).trim(),
-    price: Number(data.get("price")), area: Number(data.get("area")), rooms: Number(data.get("rooms")),
+    price: Number(data.get("price")), area: rawArea ? Number(rawArea) : null, rooms: Number(data.get("rooms")),
     phone: digits, ...coordinates, updated_at: nowIso,
     tags: buildListingTags(editingListing?.tags, ratePeriod, caution, selectedEquipment, publisherType, visitFee),
     media: [...existingMedia]
